@@ -49,6 +49,7 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
+  overscroll-behavior: none;
   background-color: var(--bg-sky);
   color: var(--text-ink);
   font-family: var(--font-sans);
@@ -93,6 +94,10 @@ button, input, select {
   display: block;
   width: 100%;
   height: 100%;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* ---------- Floating FX ---------- */
@@ -1020,8 +1025,16 @@ button, input, select {
   border: 1px solid rgba(226, 150, 34, 0.28);
 }
 
+/* Only actual visible interactive panels capture touch; transparent HUD wrappers pass through to 3D canvas! */
 .hud-topbar,
-.hud-left-rail,
+.hud-left-rail {
+  pointer-events: none;
+}
+
+.topbar-left,
+.topbar-right,
+.hud-players,
+.chance-hud-card,
 .hud-log-panel,
 .hud-action-dock,
 .tile-inspector {
@@ -2297,7 +2310,7 @@ button, input, select {
     display: inline-flex;
   }
 
-  /* Ultra-slim, airy Mobile Bottom Dock (only status chip + 1 crisp button row!) */
+  /* Ultra-slim, airy Mobile Bottom Dock (transparent gaps pass touch right through to 3D board!) */
   .hud-action-dock {
     bottom: max(8px, env(safe-area-inset-bottom));
     width: calc(100vw - 16px);
@@ -2310,6 +2323,13 @@ button, input, select {
     background: transparent !important;
     border: none;
     box-shadow: none;
+    pointer-events: none;
+  }
+
+  .turn-status-pill,
+  .dice-readout,
+  .dock-buttons {
+    pointer-events: auto;
   }
 
   .turn-status-pill {

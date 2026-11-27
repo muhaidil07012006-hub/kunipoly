@@ -146,14 +146,16 @@ export class SceneManager {
     });
     this.renderer.setSize(container.clientWidth, container.clientHeight);
     this.renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio || 1, this.lowPowerMode ? 1.25 : 2)
+      Math.min(window.devicePixelRatio || 1, this.lowPowerMode ? 1.15 : 2)
     );
-    this.renderer.shadowMap.enabled = true;
+    // Disable full-scene real-time shadow pass in Lite (mobile) mode for silky 60fps touch drag!
+    this.renderer.shadowMap.enabled = !this.lowPowerMode;
     this.renderer.shadowMap.type = this.lowPowerMode
       ? THREE.PCFShadowMap
       : THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.domElement.style.touchAction = 'none';
     container.appendChild(this.renderer.domElement);
 
     // Studio IBL environment map on Desktop; skip costly cubemap shader lookup on Mobile GPUs
@@ -168,18 +170,27 @@ export class SceneManager {
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.075;
-    this.controls.maxPolarAngle = Math.PI / 2.24;
-    this.controls.minPolarAngle = 0.25;
-    this.controls.minDistance = 9.5;
+    this.controls.dampingFactor = this.isMobile ? 0.14 : 0.08;
+    this.controls.screenSpacePanning = false;
+    this.controls.rotateSpeed = aspect < 0.9 ? 1.85 : 0.95;
+    this.controls.panSpeed = aspect < 0.9 ? 1.45 : 1.0;
+    this.controls.zoomSpeed = aspect < 0.9 ? 1.35 : 1.0;
+    this.controls.touches = {
+      ONE: THREE.TOUCH.ROTATE,
+      TWO: THREE.TOUCH.DOLLY_PAN,
+    };
+    this.controls.maxPolarAngle = Math.PI / 2.22;
+    this.controls.minPolarAngle = 0.22;
+    this.controls.minDistance = 7.5;
     this.controls.maxDistance = aspect < 0.9 ? 46 : 38;
     this.controls.target.set(0, 0, 0);
 
     this.cameraMode = 'isometric'; // 'isometric' | 'follow' | 'topdown'
     this.cameraGoalPos = null;
-    this.cameraGoalTarget = new THREE.Vector3(0, 0, 0);
+    this.cameraGoalTarget = null; // null when user has free pan/orbit control!
     this.focusedPlayerId = null;
     this.userDraggingCamera = false;
+    this.sunLight = null;
 
     this.boardSize = 28; // 28 (8x8) or 36 (10x10 Mega Board)
     this.gridN = 8;
@@ -261,7 +272,7 @@ export class SceneManager {
 
     const sun = new THREE.DirectionalLight(0xfff4e0, this.lowPowerMode ? 1.65 : 1.55);
     sun.position.set(14, 26, 16);
-    sun.castShadow = true;
+    sun.castShadow = !this.lowPowerMode;
     const shadowSize = this.lowPowerMode ? 1024 : 2048;
     sun.shadow.mapSize.width = shadowSize;
     sun.shadow.mapSize.height = shadowSize;
@@ -273,6 +284,7 @@ export class SceneManager {
     sun.shadow.camera.top = d;
     sun.shadow.camera.bottom = -d;
     sun.shadow.bias = -0.0005;
+    this.sunLight = sun;
     this.scene.add(sun);
 
     const rim = new THREE.DirectionalLight(0xffcfb0, 0.6);
@@ -562,7 +574,7 @@ export class SceneManager {
       toro.position.set(lx, -1.12, lz);
       this.courtyardPlatformGroup.add(toro);
 
-      if (idx === 0 || idx === 3) {
+      if (!this.lowPowerMode && (idx === 0 || idx === 3)) {
         const pt = new THREE.PointLight(0xffb85e, 2.2, 13, 1.6);
         pt.position.set(lx, 0.5, lz);
         this.courtyardPlatformGroup.add(pt);
@@ -1753,7 +1765,7 @@ export class SceneManager {
     if (pawn) {
       const { pos, target } = this._computePawnFocusCamera(pawn);
       this.cameraGoalPos = pos;
-      this.cameraGoalTarget.copy(target);
+      this.cameraGoalTarget = target.clone();
     }
     return this.cameraMode;
   }
@@ -1765,11 +1777,11 @@ export class SceneManager {
 
     if (mode === 'isometric') {
       this.cameraGoalPos = this._getIsometricCameraPosition(aspect);
-      this.cameraGoalTarget.set(0, 0, 0);
+      this.cameraGoalTarget = new THREE.Vector3(0, 0, 0);
     } else if (mode === 'topdown') {
       const topY = aspect < 0.85 ? Math.min(44, 27 / Math.max(aspect, 0.55)) : 26.5;
       this.cameraGoalPos = new THREE.Vector3(0, topY, 2.2);
-      this.cameraGoalTarget.set(0, 0, 0);
+      this.cameraGoalTarget = new THREE.Vector3(0, 0, 0);
     } else if (mode === 'follow') {
       const targetId = this.focusedPlayerId || [...this.pawns.keys()][0];
       if (targetId) this.focusOnPlayer(targetId, true);
@@ -2026,7 +2038,7 @@ export class SceneManager {
         const dist = aspect < 0.85 ? 10.5 : 8.6;
         const height = aspect < 0.85 ? 8.8 : 7.4;
         this.cameraGoalPos = new THREE.Vector3(endPos.x + nx * dist, height, endPos.z + nz * dist);
-        this.cameraGoalTarget.set(endPos.x * 0.88, 0.45, endPos.z * 0.88);
+        this.cameraGoalTarget = new THREE.Vector3(endPos.x * 0.88, 0.45, endPos.z * 0.88);
       }
 
       const stepMs = pathIndices.length > 8 ? 160 : 235;
@@ -2103,6 +2115,9 @@ export class SceneManager {
     this.renderer.setPixelRatio(
       Math.min(window.devicePixelRatio || 1, this.lowPowerMode ? 1.15 : 2)
     );
+    this.renderer.shadowMap.enabled = !this.lowPowerMode;
+    this.renderer.shadowMap.needsUpdate = true;
+    if (this.sunLight) this.sunLight.castShadow = !this.lowPowerMode;
     if (this.lowPowerMode) {
       this.scene.environment = null;
     } else {
@@ -2139,9 +2154,19 @@ export class SceneManager {
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(w, h);
       this.controls.maxDistance = aspect < 0.9 ? 46 : 38;
-      if (this.cameraMode === 'isometric') {
+      this.controls.rotateSpeed = aspect < 0.9 ? 1.85 : 0.95;
+      this.controls.panSpeed = aspect < 0.9 ? 1.45 : 1.0;
+      this.controls.zoomSpeed = aspect < 0.9 ? 1.35 : 1.0;
+      if (this.cameraMode === 'isometric' && !this.userDraggingCamera) {
         this._applyResponsiveDefaultCamera(aspect, false);
       }
+    });
+
+    // Immediately yield full manual control whenever user drags, pinches, or pans!
+    this.controls.addEventListener('start', () => {
+      this.cameraGoalPos = null;
+      this.cameraGoalTarget = null;
+      this.userDraggingCamera = true;
     });
 
     // Pause WebGL render loop when phone switches app/tab -> zero battery drain!
@@ -2151,12 +2176,29 @@ export class SceneManager {
     });
 
     const el = this.renderer.domElement;
+    this.activePointers = new Set();
+    this.hadMultiTouch = false;
 
     el.addEventListener('pointerdown', (e) => {
-      this.pointerDownPos = { x: e.clientX, y: e.clientY };
+      this.activePointers.add(e.pointerId);
+      if (this.activePointers.size > 1) {
+        this.hadMultiTouch = true;
+      } else {
+        this.hadMultiTouch = false;
+        this.pointerDownPos = { x: e.clientX, y: e.clientY };
+      }
       this.cameraGoalPos = null;
+      this.cameraGoalTarget = null;
       this.userDraggingCamera = true;
     });
+
+    const releasePointer = (e) => {
+      this.activePointers.delete(e.pointerId);
+      if (this.activePointers.size === 0) {
+        this.hadMultiTouch = false;
+      }
+    };
+    el.addEventListener('pointercancel', releasePointer);
 
     // Only run hover raycasting on mouse (skip on touch screens for smooth mobile FPS!)
     el.addEventListener('pointermove', (e) => {
@@ -2175,8 +2217,12 @@ export class SceneManager {
     });
 
     el.addEventListener('pointerup', (e) => {
+      const wasMulti = this.hadMultiTouch || this.activePointers.size > 1;
+      releasePointer(e);
+      if (wasMulti) return;
+
       const dist = Math.hypot(e.clientX - this.pointerDownPos.x, e.clientY - this.pointerDownPos.y);
-      if (dist > 6) return;
+      if (dist > 10) return;
 
       const rect = el.getBoundingClientRect();
       this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -2351,21 +2397,32 @@ export class SceneManager {
       }
     }
 
-    // 13. Smooth Camera (active pawn live follow + smooth preset glide)
+    // 13. Smooth Camera (ONLY glides when an auto-goal is active; NEVER fights manual touch/pan!)
     if (this.cameraMode === 'follow' && !this.userDraggingCamera && this.focusedPlayerId) {
       const activePawn = this.pawns.get(this.focusedPlayerId);
       if (activePawn && activePawn.visible) {
         const { pos, target } = this._computePawnFocusCamera(activePawn);
         this.camera.position.lerp(pos, 0.08);
-        this.cameraGoalTarget.lerp(target, 0.14);
+        this.controls.target.lerp(target, 0.14);
       }
-    } else if (this.cameraGoalPos) {
-      this.camera.position.lerp(this.cameraGoalPos, 0.075);
-      if (this.camera.position.distanceTo(this.cameraGoalPos) < 0.08) {
-        this.cameraGoalPos = null;
+    } else {
+      if (this.cameraGoalPos) {
+        this.camera.position.lerp(this.cameraGoalPos, 0.09);
+        if (this.camera.position.distanceTo(this.cameraGoalPos) < 0.08) {
+          this.cameraGoalPos = null;
+        }
+      }
+      if (this.cameraGoalTarget) {
+        this.controls.target.lerp(this.cameraGoalTarget, 0.12);
+        if (this.controls.target.distanceTo(this.cameraGoalTarget) < 0.06) {
+          this.cameraGoalTarget = null;
+        }
       }
     }
-    this.controls.target.lerp(this.cameraGoalTarget, 0.09);
+    // Keep manual pan cleanly within the scenic courtyard without snapping back to center!
+    this.controls.target.x = THREE.MathUtils.clamp(this.controls.target.x, -13, 13);
+    this.controls.target.z = THREE.MathUtils.clamp(this.controls.target.z, -13, 13);
+    this.controls.target.y = THREE.MathUtils.clamp(this.controls.target.y, 0, 2.2);
     this.controls.update();
 
     this.renderer.render(this.scene, this.camera);
