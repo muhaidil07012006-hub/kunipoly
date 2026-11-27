@@ -106,6 +106,9 @@ const dom = {
   hudRoomCode: $('hud-room-code'),
   btnHudCopy: $('btn-hud-copy'),
   hudPotAmount: $('hud-pot-amount'),
+  btnMobileChat: $('btn-mobile-chat'),
+  btnGraphicsMode: $('btn-graphics-mode'),
+  graphicsModeLabel: $('graphics-mode-label'),
   btnCamMode: $('btn-cam-mode'),
   camModeLabel: $('cam-mode-label'),
   btnToggleSound: $('btn-toggle-sound'),
@@ -1463,6 +1466,26 @@ function bindHudEvents() {
     const mode = scene.cycleCameraMode();
     const names = { isometric: 'Isometrik', follow: 'Ikuti Bidak', topdown: 'Atas' };
     dom.camModeLabel.textContent = names[mode] || mode;
+  });
+
+  // Graphics Quality Toggle (Auto-Lite on Android/Phones for 60fps!)
+  dom.graphicsModeLabel.textContent = scene.lowPowerMode ? 'Ringan' : 'HD';
+  dom.btnGraphicsMode.addEventListener('click', () => {
+    const q = scene.toggleGraphicsQuality();
+    const isLite = q === 'lite';
+    dom.graphicsModeLabel.textContent = isLite ? 'Ringan' : 'HD';
+    showToast(
+      isLite ? 'Mode Grafis Ringan aktif (Hemat baterai & anti-lag)' : 'Mode Grafis HD aktif',
+      'amber'
+    );
+  });
+
+  // Start Chat/Log collapsed on mobile phones so 3D board stays 100% open!
+  if (window.innerWidth <= 900) {
+    dom.hudLogPanel.classList.add('collapsed');
+  }
+  dom.btnMobileChat?.addEventListener('click', () => {
+    dom.hudLogPanel.classList.toggle('collapsed');
   });
 
   dom.btnToggleSound.addEventListener('click', () => {

@@ -104,50 +104,65 @@ function createJapaneseSkyTexture() {
   return tex;
 }
 
+export function detectMobileDevice() {
+  return (
+    window.innerWidth <= 900 ||
+    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '')
+  );
+}
+
 export class SceneManager {
   constructor(container, { onTileClick, onPawnClick } = {}) {
     this.container = container;
     this.onTileClick = onTileClick;
     this.onPawnClick = onPawnClick;
+    this.isMobile = detectMobileDevice();
+    this.lowPowerMode = this.isMobile;
+    this.isTabHidden = false;
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xc8dcf0);
     this.scene.fog = new THREE.FogExp2(0xdde6f2, 0.0052);
 
+    const aspect = container.clientWidth / Math.max(container.clientHeight, 1);
+    const fov = aspect < 0.9 ? 48 : 42;
     // near = 1.0 gives 10x higher depth-buffer precision -> ZERO Z-fighting!
-    this.camera = new THREE.PerspectiveCamera(
-      42,
-      container.clientWidth / Math.max(container.clientHeight, 1),
-      1.0,
-      190
-    );
-    this.camera.position.set(0, 19.5, 22.8);
+    this.camera = new THREE.PerspectiveCamera(fov, aspect, 1.0, 190);
+    this._applyResponsiveDefaultCamera(aspect, true);
 
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      powerPreference: 'high-performance',
+      antialias: !this.lowPowerMode, // MSAA off on mobile saves massive GPU bandwidth
+      powerPreference: this.lowPowerMode ? 'default' : 'high-performance',
     });
     this.renderer.setSize(container.clientWidth, container.clientHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio || 1, this.lowPowerMode ? 1.25 : 2)
+    );
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = this.lowPowerMode
+      ? THREE.PCFShadowMap
+      : THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.06;
     container.appendChild(this.renderer.domElement);
 
-    // Physical studio IBL environment map for authentic metallic brass, water, & wood reflections!
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.45;
-    pmrem.dispose();
+    // Studio IBL environment map on Desktop; skip costly cubemap shader lookup on Mobile GPUs
+    this.envTexture = null;
+    if (!this.lowPowerMode) {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      this.envTexture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      this.scene.environment = this.envTexture;
+      this.scene.environmentIntensity = 0.45;
+      pmrem.dispose();
+    }
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.065;
+    this.controls.dampingFactor = 0.075;
     this.controls.maxPolarAngle = Math.PI / 2.24;
     this.controls.minPolarAngle = 0.25;
     this.controls.minDistance = 9.5;
-    this.controls.maxDistance = 38;
+    this.controls.maxDistance = aspect < 0.9 ? 46 : 38;
     this.controls.target.set(0, 0, 0);
 
     this.cameraMode = 'isometric';
@@ -158,7 +173,9 @@ export class SceneManager {
     this.tileExtras = new Map();
     this.pawns = new Map();
     this.pawnPositions = new Map();
-    this.sakuraPetals = [];
+    this.sakuraInstanced = null;
+    this.sakuraData = [];
+    this._petalDummy = new THREE.Object3D();
     this.lanternLights = [];
     this.koiFish = [];
     this.bambooStalks = [];
@@ -198,18 +215,38 @@ export class SceneManager {
     this._animate();
   }
 
+  _getIsometricCameraPosition(aspect) {
+    // Automatically pull back on narrow portrait phones so the full 28-tile board fits edge-to-edge!
+    if (aspect < 0.85) {
+      const pull = Math.min(1.75, Math.max(1.15, 0.96 / Math.max(aspect, 0.42)));
+      return new THREE.Vector3(0, 21.5 * pull * 0.85, 22.8 * pull);
+    }
+    return new THREE.Vector3(0, 19.5, 22.8);
+  }
+
+  _applyResponsiveDefaultCamera(aspect, immediate = false) {
+    const pos = this._getIsometricCameraPosition(aspect);
+    if (immediate) {
+      this.camera.position.copy(pos);
+    } else {
+      this.cameraGoalPos = pos;
+    }
+  }
+
   _buildLights() {
-    const hemi = new THREE.HemisphereLight(0xf6faff, 0xcab9a2, 0.95);
+    // Slightly higher ambient fill on mobile (where RoomEnvironment IBL is skipped for 2x FPS)
+    const hemi = new THREE.HemisphereLight(0xf6faff, 0xcab9a2, this.lowPowerMode ? 1.32 : 0.95);
     this.scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xfff4e0, 1.55);
+    const sun = new THREE.DirectionalLight(0xfff4e0, this.lowPowerMode ? 1.65 : 1.55);
     sun.position.set(14, 26, 16);
     sun.castShadow = true;
-    sun.shadow.mapSize.width = 2048;
-    sun.shadow.mapSize.height = 2048;
+    const shadowSize = this.lowPowerMode ? 1024 : 2048;
+    sun.shadow.mapSize.width = shadowSize;
+    sun.shadow.mapSize.height = shadowSize;
     sun.shadow.camera.near = 6;
-    sun.shadow.camera.far = 64;
-    const d = 22;
+    sun.shadow.camera.far = 58;
+    const d = this.lowPowerMode ? 14 : 22;
     sun.shadow.camera.left = -d;
     sun.shadow.camera.right = d;
     sun.shadow.camera.top = d;
@@ -221,9 +258,11 @@ export class SceneManager {
     rim.position.set(-16, 12, -20);
     this.scene.add(rim);
 
-    const centerGlow = new THREE.PointLight(0xffd27a, 2.6, 12, 1.5);
-    centerGlow.position.set(0, 3.6, 0);
-    this.scene.add(centerGlow);
+    if (!this.lowPowerMode) {
+      const centerGlow = new THREE.PointLight(0xffd27a, 2.6, 12, 1.5);
+      centerGlow.position.set(0, 3.6, 0);
+      this.scene.add(centerGlow);
+    }
   }
 
   // ==================== REALISTIC BOTANICAL TREES & BAMBOO ====================
@@ -725,12 +764,13 @@ export class SceneManager {
     sunDisc.position.set(-13, 17, -54);
     this.scene.add(sunDisc);
 
-    // 14. Swimming Koi Fish confined cleanly to the Pond Channel (radius 13.0..14.8)!
+    // 14. Swimming Koi Fish confined cleanly to the Pond Channel (fewer on mobile for 60fps)
     const koiColors = [0xf25c2a, 0xff9838, 0xffffff, 0xf2c14e, 0xe84838];
-    for (let k = 0; k < 10; k++) {
+    const koiCount = this.lowPowerMode ? 5 : 10;
+    for (let k = 0; k < koiCount; k++) {
       const koi = new THREE.Group();
       const kMat = new THREE.MeshStandardMaterial({ color: koiColors[k % koiColors.length], roughness: 0.25 });
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.42, 6, 10), kMat);
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.42, 4, 8), kMat);
       body.rotation.x = Math.PI / 2;
       koi.add(body);
       const tailPivot = new THREE.Group();
@@ -742,7 +782,7 @@ export class SceneManager {
       koi.add(tailPivot);
 
       const radius = 13.2 + (k % 3) * 0.65;
-      const angle = (k / 10) * Math.PI * 2;
+      const angle = (k / koiCount) * Math.PI * 2;
       koi.position.set(Math.cos(angle) * radius, -1.56, Math.sin(angle) * radius);
       koi.userData = {
         radius, angle,
@@ -760,7 +800,7 @@ export class SceneManager {
       [-13.5, 2.2], [-12.9, 3.2], [13.6, 2.4], [13.2, -5.0],
       [-5.4, 13.5], [5.8, 13.4], [-6.8, -13.2], [6.8, -13.2],
     ].forEach(([px, pz], idx) => {
-      const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.04, 14), padMat);
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.04, 10), padMat);
       pad.position.set(px, -1.62, pz);
       this.scene.add(pad);
       if (idx % 2 === 0) {
@@ -770,26 +810,32 @@ export class SceneManager {
       }
     });
 
-    // 15. Drifting Sakura Petals across the Courtyard
+    // 15. GPU-Instanced Drifting Sakura Petals (1 SINGLE draw call instead of 120!)
+    const petalCount = this.lowPowerMode ? 48 : 110;
     const petalGeo = new THREE.CircleGeometry(0.15, 5);
     petalGeo.scale(1.3, 0.72, 1);
     const petalMat = new THREE.MeshBasicMaterial({
-      color: 0xffb7cc, transparent: true, opacity: 0.85, side: THREE.DoubleSide,
+      color: 0xffb7cc, transparent: true, opacity: 0.86, side: THREE.DoubleSide,
     });
-    for (let i = 0; i < 120; i++) {
-      const p = new THREE.Mesh(petalGeo, petalMat);
-      p.position.set((Math.random() - 0.5) * 38, 1 + Math.random() * 14, (Math.random() - 0.5) * 36);
-      p.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
-      p.userData = {
+    const inst = new THREE.InstancedMesh(petalGeo, petalMat, petalCount);
+    inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    for (let i = 0; i < petalCount; i++) {
+      this.sakuraData.push({
+        x: (Math.random() - 0.5) * 38,
+        y: 1 + Math.random() * 14,
+        z: (Math.random() - 0.5) * 36,
+        rx: Math.random() * Math.PI,
+        ry: Math.random() * Math.PI,
+        rz: Math.random() * Math.PI,
         vx: 0.3 + Math.random() * 0.35,
         vy: -(0.2 + Math.random() * 0.24),
         vz: (Math.random() - 0.5) * 0.2,
         rotSpeed: 0.65 + Math.random() * 1.1,
         swayOffset: Math.random() * Math.PI * 2,
-      };
-      this.scene.add(p);
-      this.sakuraPetals.push(p);
+      });
     }
+    this.scene.add(inst);
+    this.sakuraInstanced = inst;
   }
 
   // ==================== EPIC SCULPTED MOUNT FUJI ====================
@@ -1908,18 +1954,42 @@ export class SceneManager {
     const order = ['isometric', 'follow', 'topdown'];
     const nextIdx = (order.indexOf(this.cameraMode) + 1) % order.length;
     this.cameraMode = order[nextIdx];
+    const aspect = this.container.clientWidth / Math.max(this.container.clientHeight, 1);
 
     if (this.cameraMode === 'isometric') {
-      this.cameraGoalPos = new THREE.Vector3(0, 19.5, 22.8);
+      this.cameraGoalPos = this._getIsometricCameraPosition(aspect);
       this.cameraGoalTarget.set(0, 0, 0);
     } else if (this.cameraMode === 'topdown') {
-      this.cameraGoalPos = new THREE.Vector3(0, 26.5, 2.2);
+      const topY = aspect < 0.85 ? Math.min(44, 27 / Math.max(aspect, 0.55)) : 26.5;
+      this.cameraGoalPos = new THREE.Vector3(0, topY, 2.2);
       this.cameraGoalTarget.set(0, 0, 0);
     } else if (this.cameraMode === 'follow') {
-      this.cameraGoalPos = new THREE.Vector3(0, 12.2, 13.2);
+      this.cameraGoalPos = new THREE.Vector3(0, 12.2, aspect < 0.85 ? 16.5 : 13.2);
     }
 
     return this.cameraMode;
+  }
+
+  /**
+   * Toggle between Lite (Android 60fps battery-friendly) and HD Graphics mode live!
+   */
+  toggleGraphicsQuality() {
+    this.lowPowerMode = !this.lowPowerMode;
+    this.renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio || 1, this.lowPowerMode ? 1.15 : 2)
+    );
+    if (this.lowPowerMode) {
+      this.scene.environment = null;
+    } else {
+      if (!this.envTexture) {
+        const pmrem = new THREE.PMREMGenerator(this.renderer);
+        this.envTexture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+        pmrem.dispose();
+      }
+      this.scene.environment = this.envTexture;
+      this.scene.environmentIntensity = 0.45;
+    }
+    return this.lowPowerMode ? 'lite' : 'hd';
   }
 
   // ==================== RAYCASTING (PAWNS FIRST, THEN TILES!) & LOOP ====================
@@ -1938,9 +2008,21 @@ export class SceneManager {
     window.addEventListener('resize', () => {
       const w = this.container.clientWidth;
       const h = Math.max(this.container.clientHeight, 1);
-      this.camera.aspect = w / h;
+      const aspect = w / h;
+      this.camera.fov = aspect < 0.9 ? 48 : 42;
+      this.camera.aspect = aspect;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(w, h);
+      this.controls.maxDistance = aspect < 0.9 ? 46 : 38;
+      if (this.cameraMode === 'isometric') {
+        this._applyResponsiveDefaultCamera(aspect, false);
+      }
+    });
+
+    // Pause WebGL render loop when phone switches app/tab -> zero battery drain!
+    document.addEventListener('visibilitychange', () => {
+      this.isTabHidden = document.hidden;
+      if (!document.hidden) this.clock.getDelta();
     });
 
     const el = this.renderer.domElement;
@@ -1950,7 +2032,9 @@ export class SceneManager {
       this.cameraGoalPos = null;
     });
 
+    // Only run hover raycasting on mouse (skip on touch screens for smooth mobile FPS!)
     el.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch' || this.lowPowerMode) return;
       const rect = el.getBoundingClientRect();
       this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -1996,6 +2080,7 @@ export class SceneManager {
 
   _animate() {
     requestAnimationFrame(() => this._animate());
+    if (this.isTabHidden) return;
 
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const t = this.clock.elapsedTime;
@@ -2037,17 +2122,27 @@ export class SceneManager {
       this.activeTileGlow.userData.mat.opacity = 0.65 + Math.sin(t * 5.0) * 0.28;
     }
 
-    // 5. Drifting Sakura Petals
-    for (const p of this.sakuraPetals) {
-      const d = p.userData;
-      p.position.x += d.vx * dt + Math.sin(t * 1.1 + d.swayOffset) * 0.25 * dt;
-      p.position.y += d.vy * dt;
-      p.position.z += d.vz * dt;
-      p.rotation.x += d.rotSpeed * dt;
-      p.rotation.y += d.rotSpeed * 0.7 * dt;
-      if (p.position.y < -1.5 || p.position.x > 20) {
-        p.position.set(-18 + Math.random() * 26, 12 + Math.random() * 4, (Math.random() - 0.5) * 32);
+    // 5. GPU-Instanced Drifting Sakura Petals (1 Draw Call!)
+    if (this.sakuraInstanced) {
+      const dummy = this._petalDummy;
+      for (let i = 0; i < this.sakuraData.length; i++) {
+        const d = this.sakuraData[i];
+        d.x += d.vx * dt + Math.sin(t * 1.1 + d.swayOffset) * 0.25 * dt;
+        d.y += d.vy * dt;
+        d.z += d.vz * dt;
+        d.rx += d.rotSpeed * dt;
+        d.ry += d.rotSpeed * 0.7 * dt;
+        if (d.y < -1.5 || d.x > 20) {
+          d.x = -18 + Math.random() * 26;
+          d.y = 12 + Math.random() * 4;
+          d.z = (Math.random() - 0.5) * 32;
+        }
+        dummy.position.set(d.x, d.y, d.z);
+        dummy.rotation.set(d.rx, d.ry, d.rz);
+        dummy.updateMatrix();
+        this.sakuraInstanced.setMatrixAt(i, dummy.matrix);
       }
+      this.sakuraInstanced.instanceMatrix.needsUpdate = true;
     }
 
     // 6. Swimming Koi Fish inside Pond Channel

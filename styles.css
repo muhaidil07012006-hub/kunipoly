@@ -1956,94 +1956,372 @@ button, input, select {
   display: none;
 }
 
-/* ==================== RESPONSIVE ==================== */
+/* ==================== RESPONSIVE (ANDROID & PHONE FIRST) ==================== */
 @media (max-width: 900px) {
-  .lobby-grid {
-    grid-template-columns: 1fr;
+  /* Disable heavy GPU backdrop-filter blurs over live WebGL on Android for silky 60fps! */
+  .lobby-overlay,
+  .topbar-left,
+  .icon-btn,
+  .player-card,
+  .hud-log-panel,
+  .hud-action-dock,
+  .modal-scrim {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .topbar-left,
+  .icon-btn,
+  .player-card,
+  .hud-log-panel,
+  .hud-action-dock {
+    background: rgba(255, 252, 245, 0.96);
+  }
+
+  .lobby-overlay {
+    align-items: flex-start;
+    padding: max(10px, env(safe-area-inset-top)) 10px max(18px, env(safe-area-inset-bottom));
+    background: rgba(224, 236, 248, 0.9);
+  }
+
+  .lobby-shell {
+    gap: 10px;
   }
 
   .lobby-brand {
-    flex-wrap: wrap;
+    padding: 10px 12px;
+    gap: 10px;
   }
 
-  .btn-label-desktop {
+  .hanko-seal {
+    width: 44px;
+    height: 44px;
+    font-size: 1.45rem;
+  }
+
+  .brand-title {
+    font-size: 1.4rem;
+  }
+
+  .brand-subtitle {
+    font-size: 0.78rem;
+  }
+
+  .mode-tabs {
+    padding: 4px;
+    gap: 4px;
+  }
+
+  .mode-tab {
+    font-size: 0.78rem;
+    padding: 8px 6px;
+    gap: 5px;
+    min-height: 40px;
+  }
+
+  .mode-tab .icon {
+    width: 15px;
+    height: 15px;
+  }
+
+  .lobby-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .washi-card {
+    padding: 14px;
+    gap: 12px;
+    border-radius: 16px;
+  }
+
+  .animal-grid {
+    gap: 6px;
+  }
+
+  .animal-option {
+    padding: 8px 4px;
+  }
+
+  .animal-option svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .animal-name {
+    font-size: 0.76rem;
+  }
+
+  .animal-jp {
+    font-size: 0.62rem;
+    text-align: center;
+  }
+
+  /* In-game Mobile HUD */
+  .hud-root::before,
+  .hud-root::after {
     display: none;
   }
 
+  .btn-label-desktop,
+  .desktop-only-btn {
+    display: none;
+  }
+
+  .hud-topbar {
+    top: max(8px, env(safe-area-inset-top));
+    left: 8px;
+    right: 8px;
+    gap: 6px;
+  }
+
+  .topbar-left {
+    padding: 4px 8px 4px 5px;
+    gap: 6px;
+  }
+
+  .topbar-title {
+    display: none;
+  }
+
+  .mini-hanko {
+    width: 26px;
+    height: 26px;
+    font-size: 0.84rem;
+  }
+
+  .pot-chip,
+  .room-chip {
+    padding: 3px 8px;
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+
+  .pot-label {
+    display: none;
+  }
+
+  .topbar-right {
+    gap: 5px;
+  }
+
+  .icon-btn {
+    min-width: 38px;
+    height: 38px;
+    padding: 0 8px;
+    border-radius: 10px;
+  }
+
   .hud-left-rail {
-    top: 60px;
-    left: 10px;
-    right: 10px;
+    top: calc(max(8px, env(safe-area-inset-top)) + 48px);
+    left: 8px;
+    right: 8px;
     width: auto;
+    gap: 6px;
   }
 
   .hud-players {
-    flex-direction: row;
-    overflow-x: auto;
-    gap: 8px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    gap: 6px;
   }
 
   .player-card {
-    flex: 1;
-    min-width: 145px;
-    padding: 8px 10px;
+    padding: 6px 8px;
+    border-radius: 12px;
+    border-left-width: 3px;
   }
 
+  .player-card-top {
+    gap: 6px;
+  }
+
+  .player-avatar-badge {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+  }
+
+  .player-avatar-badge svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .player-name {
+    font-size: 0.76rem;
+  }
+
+  .turn-pill-mini {
+    display: none;
+  }
+
+  .player-sub {
+    display: none;
+  }
+
+  .player-stats-row {
+    margin-top: 4px;
+    padding-top: 4px;
+  }
+
+  .player-cash {
+    font-size: 0.84rem;
+  }
+
+  .player-props-count {
+    font-size: 0.66rem;
+  }
+
+  /* Slim 1-line Kartu Kesempatan bar on mobile so 3D board stays unobstructed! */
   .chance-hud-card {
-    padding: 8px 11px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    border-radius: 11px;
+    border-width: 1.5px;
+    gap: 8px;
+  }
+
+  .chance-hud-top {
+    flex-direction: row-reverse;
+    gap: 6px;
+  }
+
+  .chance-hud-eyebrow {
+    font-size: 0.64rem;
+  }
+
+  .chance-hud-stamp {
+    width: 20px;
+    height: 20px;
+    font-size: 0.72rem;
+  }
+
+  .chance-hud-title {
+    font-size: 0.76rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .chance-hud-desc {
     display: none;
   }
 
+  /* Mobile Chat/Log floats cleanly as a toggleable drawer (starts closed!) */
   .hud-log-panel {
     top: auto;
-    bottom: 118px;
-    right: 10px;
-    width: 240px;
-    max-height: 210px;
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 108px);
+    right: 8px;
+    left: 8px;
+    width: auto;
+    max-height: 44dvh;
+    z-index: 38;
+    transition: opacity 160ms ease, transform 180ms var(--ease-out);
   }
 
-  .hud-log-panel.collapsed .log-feed,
-  .hud-log-panel.collapsed .chat-form {
-    display: none;
+  .hud-log-panel.collapsed {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(14px);
   }
 
   .mobile-only {
-    display: inline-grid;
+    display: inline-flex;
   }
 
+  /* Thumb-friendly Bottom Action Dock */
   .hud-action-dock {
-    width: calc(100vw - 20px);
+    bottom: max(8px, env(safe-area-inset-bottom));
+    width: calc(100vw - 16px);
     flex-wrap: wrap;
     justify-content: center;
-    gap: 8px;
-    padding: 10px 12px;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 16px;
   }
 
   .turn-status-pill {
     border-right: none;
     padding-right: 0;
-    width: 100%;
-    justify-content: center;
+    font-size: 0.78rem;
+  }
+
+  .die-badge {
+    width: 24px;
+    height: 24px;
+    font-size: 0.8rem;
   }
 
   .dock-buttons {
     width: 100%;
     justify-content: center;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    gap: 6px;
   }
 
-  .btn-roll {
-    flex: 1;
+  .dock-buttons .btn {
+    min-height: 44px;
+    padding: 8px 12px;
+    font-size: 0.84rem;
+  }
+
+  .btn-roll,
+  .btn-end {
+    flex: 1.5;
+    min-width: 0;
   }
 
   .tile-inspector {
     left: 10px;
-    bottom: 132px;
-    width: calc(100vw - 20px);
-    max-width: 280px;
+    right: 10px;
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 112px);
+    width: auto;
+    max-width: none;
+  }
+
+  .music-drawer {
+    top: calc(max(8px, env(safe-area-inset-top)) + 46px);
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-height: 72dvh;
+  }
+
+  .modal-card {
+    max-height: 86dvh;
+    overflow-y: auto;
+  }
+
+  .float-toast {
+    top: 24%;
+    font-size: 0.84rem;
+    padding: 8px 14px;
+    max-width: calc(100vw - 24px);
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+@media (max-width: 900px) and (orientation: landscape) {
+  /* Compact landscape layout for phones held sideways! */
+  .hud-left-rail {
+    right: auto;
+    width: 185px;
+  }
+
+  .hud-players {
+    grid-template-columns: 1fr;
+  }
+
+  .hud-action-dock {
+    width: auto;
+    flex-wrap: nowrap;
+  }
+
+  .dock-buttons {
+    width: auto;
   }
 }
 
