@@ -863,37 +863,162 @@ export function createWoodFrameTexture() {
 }
 
 /**
- * Miniature Earth texture for the 3D Spinning Golden-Ocean Globe in the board center!
+ * Realistic Living Planet Earth Texture (1024x512 Equirectangular!)
+ * Deep ocean bathymetry, coastal turquoise shelves, lush emerald green forests,
+ * golden deserts, mountain ranges, recognizable continents & snow-white Polar ice caps!
  */
 export function createGlobeTexture() {
+  const w = 1024;
+  const h = 512;
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 256;
+  c.width = w;
+  c.height = h;
   const ctx = c.getContext('2d');
 
-  ctx.fillStyle = '#1E64A8';
-  ctx.fillRect(0, 0, 512, 256);
+  // 1. Rich Realistic Ocean Gradient (polar deep blue -> vibrant tropical cerulean)
+  const ocean = ctx.createLinearGradient(0, 0, 0, h);
+  ocean.addColorStop(0.0, '#1B4B7A');
+  ocean.addColorStop(0.22, '#145C9E');
+  ocean.addColorStop(0.5, '#1975BD');
+  ocean.addColorStop(0.78, '#145C9E');
+  ocean.addColorStop(1.0, '#1B4B7A');
+  ctx.fillStyle = ocean;
+  ctx.fillRect(0, 0, w, h);
 
-  // Bright gold/emerald continents
-  ctx.fillStyle = '#E8BE5A';
-  [
-    [70, 55, 85, 65],
-    [130, 130, 48, 82],
-    [245, 45, 165, 78],
-    [250, 125, 68, 80],
-    [390, 155, 64, 48],
-  ].forEach(([rx, ry, rw, rh]) => {
+  // Helper to paint organic continents with bright coastal turquoise shelf + lush green + biomes
+  const drawLand = (pts, fillStyle = '#38964C') => {
+    // Turquoise shallow coastal shelf halo
+    ctx.save();
     ctx.beginPath();
-    ctx.roundRect(rx, ry, rw, rh, 22);
-    ctx.fill();
-  });
+    pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(78, 205, 224, 0.42)';
+    ctx.lineWidth = 10;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
 
-  // Subtle gold latitude lines
-  ctx.strokeStyle = 'rgba(255, 240, 190, 0.32)';
-  ctx.lineWidth = 2;
-  [64, 128, 192].forEach((y) => {
-    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
-  });
+    ctx.fillStyle = fillStyle;
+    ctx.fill();
+    ctx.restore();
+  };
+
+  // North America
+  drawLand([
+    [95, 92], [175, 76], [265, 90], [295, 138], [265, 188],
+    [225, 226], [198, 258], [176, 240], [148, 205], [116, 152],
+  ], '#3B994D');
+  // Greenland (icy white-green)
+  drawLand([[310, 48], [372, 44], [385, 90], [344, 118], [312, 92]], '#E6F0F7');
+
+  // South America
+  drawLand([
+    [214, 266], [268, 272], [314, 316], [302, 372],
+    [266, 434], [244, 444], [232, 378], [208, 322],
+  ], '#2F8F44');
+
+  // Europe
+  drawLand([
+    [464, 112], [516, 86], [575, 92], [588, 146],
+    [548, 178], [492, 182], [462, 155],
+  ], '#47A353');
+
+  // Africa
+  drawLand([
+    [468, 198], [546, 194], [608, 232], [620, 294],
+    [586, 368], [546, 404], [514, 362], [492, 292], [456, 252],
+  ], '#4A9C4D');
+
+  // Asia
+  drawLand([
+    [574, 88], [705, 76], [835, 96], [890, 142], [858, 196],
+    [822, 244], [766, 264], [712, 248], [678, 268], [648, 234],
+    [605, 212], [575, 168],
+  ], '#3D964B');
+
+  // Japan Archipelago (East of Asia!)
+  drawLand([[872, 162], [888, 154], [892, 178], [876, 196], [866, 184]], '#46A856');
+
+  // Indonesia / Nusantara Archipelago
+  drawLand([[768, 286], [818, 292], [846, 298], [816, 308], [766, 298]], '#389E4A');
+  drawLand([[822, 274], [854, 276], [856, 290], [824, 288]], '#389E4A');
+
+  // Australia
+  drawLand([
+    [792, 336], [862, 328], [912, 362], [902, 412],
+    [846, 418], [786, 392],
+  ], '#689F4E');
+
+  // 2. Natural Desert & Biome Tints (Sahara, Arabia, Central Asia, Outback, Amazon Deep Green)
+  const paintBiome = (cx, cy, rx, ry, color) => {
+    const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, Math.max(rx, ry));
+    g.addColorStop(0, color);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  // Sahara & Arabian Desert warm golden sand
+  paintBiome(530, 236, 68, 32, 'rgba(219, 185, 114, 0.88)');
+  paintBiome(618, 224, 34, 22, 'rgba(219, 185, 114, 0.82)');
+  // Gobi / Central Asia steppes
+  paintBiome(730, 168, 72, 28, 'rgba(196, 178, 114, 0.65)');
+  // Australian Outback warm terracotta-gold
+  paintBiome(848, 376, 44, 26, 'rgba(209, 149, 88, 0.78)');
+  // Lush deep emerald Amazon & Congo Rainforests
+  paintBiome(262, 316, 40, 34, 'rgba(26, 118, 52, 0.75)');
+  paintBiome(546, 294, 38, 32, 'rgba(28, 122, 54, 0.72)');
+  // North American Rockies / Taiga
+  paintBiome(185, 146, 56, 32, 'rgba(42, 130, 62, 0.65)');
+
+  // 3. Polar White Ice Caps (Arctic & Antarctica)
+  const arctic = ctx.createLinearGradient(0, 0, 0, 56);
+  arctic.addColorStop(0, '#FFFFFF');
+  arctic.addColorStop(0.65, 'rgba(240, 248, 255, 0.85)');
+  arctic.addColorStop(1, 'rgba(240, 248, 255, 0)');
+  ctx.fillStyle = arctic;
+  ctx.fillRect(0, 0, w, 56);
+
+  const antarctic = ctx.createLinearGradient(0, h - 62, 0, h);
+  antarctic.addColorStop(0, 'rgba(245, 250, 255, 0)');
+  antarctic.addColorStop(0.42, 'rgba(245, 250, 255, 0.92)');
+  antarctic.addColorStop(1, '#FFFFFF');
+  ctx.fillStyle = antarctic;
+  ctx.fillRect(0, h - 62, w, 62);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Translucent Swirling Earth Cloud Layer Texture (Alpha-Blended)
+ */
+export function createEarthCloudTexture() {
+  const w = 512;
+  const h = 256;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, w, h);
+
+  // Soft wispy atmospheric cloud streaks & swirls
+  for (let i = 0; i < 65; i++) {
+    const cx = Math.random() * w;
+    const cy = 28 + Math.random() * (h - 56);
+    const rx = 20 + Math.random() * 52;
+    const ry = 5 + Math.random() * 14;
+    const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, rx);
+    g.addColorStop(0, 'rgba(255, 255, 255, 0.58)');
+    g.addColorStop(0.6, 'rgba(255, 255, 255, 0.22)');
+    g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, (Math.random() - 0.5) * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

@@ -25,6 +25,7 @@ import {
   createCardDeckTexture,
   createWoodFrameTexture,
   createGlobeTexture,
+  createEarthCloudTexture,
   createDiceMaterials,
 } from './boardTextures.js';
 import {
@@ -36,6 +37,8 @@ import {
   createBambooLeafTexture,
   createCherryBarkTexture,
   createRoofTileTexture,
+  createFujiTexture,
+  createSkyscraperFacadeTexture,
 } from './environmentTextures.js';
 
 const TILE_SIZE = 2.05;
@@ -166,7 +169,11 @@ export class SceneManager {
     this.pondWaterTex = null;
 
     this.globeMesh = null;
+    this.earthCloudsMesh = null;
     this.globeOrbitGroup = null;
+    this.fujiCloudsGroup = null;
+    this.floatingTileProps = [];
+    this.skylineBeacons = [];
     this.diceArenaRing = null;
     this.deckMeshes = {};
     this.deckPulse = { kesempatan: 0, takdir: 0 };
@@ -181,6 +188,8 @@ export class SceneManager {
 
     this._buildLights();
     this._buildRealisticKyotoCourtyard();
+    this._buildEpicMountFuji();
+    this._buildModernTokyoSkyline();
     this._buildZeroFlickerBoard();
     this._buildCenterpieceAndCorners();
     this._buildDice();
@@ -708,29 +717,13 @@ export class SceneManager {
       }
     });
 
-    // 13. Distant Sunlit Mount Fuji + Layered Horizon Ridges
+    // 13. Sun Disc in Northern Sky (Mount Fuji is built in _buildEpicMountFuji!)
     const sunDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(6.2, 36),
+      new THREE.CircleGeometry(6.6, 36),
       new THREE.MeshBasicMaterial({ color: 0xfff5dc, fog: false })
     );
-    sunDisc.position.set(-10, 15, -48);
+    sunDisc.position.set(-13, 17, -54);
     this.scene.add(sunDisc);
-
-    const fujiGroup = new THREE.Group();
-    const fujiBody = new THREE.Mesh(
-      new THREE.ConeGeometry(18, 14.5, 36),
-      new THREE.MeshStandardMaterial({ color: 0x56749e, roughness: 0.9 })
-    );
-    fujiBody.position.y = 5.4;
-    fujiGroup.add(fujiBody);
-    const fujiSnow = new THREE.Mesh(
-      new THREE.ConeGeometry(6.0, 4.9, 36),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 })
-    );
-    fujiSnow.position.y = 10.35;
-    fujiGroup.add(fujiSnow);
-    fujiGroup.position.set(5.5, -1.8, -36);
-    this.scene.add(fujiGroup);
 
     // 14. Swimming Koi Fish confined cleanly to the Pond Channel (radius 13.0..14.8)!
     const koiColors = [0xf25c2a, 0xff9838, 0xffffff, 0xf2c14e, 0xe84838];
@@ -797,6 +790,272 @@ export class SceneManager {
       this.scene.add(p);
       this.sakuraPetals.push(p);
     }
+  }
+
+  // ==================== EPIC SCULPTED MOUNT FUJI ====================
+
+  _buildEpicMountFuji() {
+    const fujiRoot = new THREE.Group();
+
+    // Authentic sweeping concave catenary stratovolcano profile with flattened crater summit!
+    const profile = [
+      new THREE.Vector2(25.0, 0.0),
+      new THREE.Vector2(20.5, 1.6),
+      new THREE.Vector2(16.0, 4.0),
+      new THREE.Vector2(12.2, 7.2),
+      new THREE.Vector2(8.8, 11.0),
+      new THREE.Vector2(6.0, 14.8),
+      new THREE.Vector2(3.8, 17.6),
+      new THREE.Vector2(2.4, 18.4), // Iconic wide flattened Fuji summit rim!
+      new THREE.Vector2(1.4, 17.85), // Subtle volcanic crater depression
+      new THREE.Vector2(0.0, 17.7),
+    ];
+
+    const fujiGeo = new THREE.LatheGeometry(profile, 64);
+
+    // Perturb radial vertices organically to carve real volcanic ridges & ravines!
+    const pos = fujiGeo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i);
+      const vy = pos.getY(i);
+      const vz = pos.getZ(i);
+      const r = Math.hypot(vx, vz);
+      if (r > 1.8 && vy > 0.4) {
+        const theta = Math.atan2(vz, vx);
+        const ridge =
+          Math.sin(theta * 9) * 0.48 +
+          Math.cos(theta * 15 + vy * 0.15) * 0.28 +
+          Math.sin(theta * 23) * 0.14;
+        const factor = 1 + (ridge * (vy / 18.4)) / Math.max(r, 4);
+        pos.setX(i, vx * factor);
+        pos.setZ(i, vz * factor);
+      }
+    }
+    fujiGeo.computeVertexNormals();
+
+    const fujiMat = new THREE.MeshStandardMaterial({
+      map: createFujiTexture(),
+      roughness: 0.84,
+      metalness: 0.04,
+    });
+    const fujiMesh = new THREE.Mesh(fujiGeo, fujiMat);
+    fujiRoot.add(fujiMesh);
+
+    // Flanking misty Japanese Alpine foothills so Fuji sits naturally in a mountain range
+    const hillMat = new THREE.MeshStandardMaterial({ color: 0x4b6a8a, roughness: 0.92 });
+    const foothillSpecs = [
+      [-26, -3, 18, 7.2],
+      [28, -2, 19, 8.0],
+      [-38, 4, 16, 6.2],
+      [40, 3, 17, 6.8],
+    ];
+    foothillSpecs.forEach(([fx, fz, fr, fh]) => {
+      const hGeo = new THREE.ConeGeometry(fr, fh, 18);
+      const hm = new THREE.Mesh(hGeo, hillMat);
+      hm.position.set(fx, fh / 2 - 0.5, fz);
+      hm.scale.set(1.25, 1, 0.85);
+      fujiRoot.add(hm);
+    });
+
+    // Drifting Translucent Cloud Belt (Kasa-gumo) around Mount Fuji's waist!
+    const cloudsGroup = new THREE.Group();
+    const cloudMat = new THREE.MeshBasicMaterial({
+      color: 0xfff8f2,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+    });
+    for (let c = 0; c < 14; c++) {
+      const a = (c / 14) * Math.PI * 2;
+      const dist = 10.5 + (c % 3) * 1.4;
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(2.4 + (c % 3) * 0.7, 14, 10), cloudMat);
+      puff.scale.set(2.2, 0.34, 1.3);
+      puff.position.set(Math.cos(a) * dist, 9.2 + Math.sin(c * 1.7) * 0.8, Math.sin(a) * dist);
+      puff.rotation.y = -a;
+      cloudsGroup.add(puff);
+    }
+    fujiRoot.add(cloudsGroup);
+    this.fujiCloudsGroup = cloudsGroup;
+
+    fujiRoot.position.set(2.5, -2.2, -55);
+    fujiRoot.scale.setScalar(1.06);
+    this.scene.add(fujiRoot);
+  }
+
+  // ==================== REALISTIC MODERN TOKYO SKYLINE (SOUTH +Z VISTA!) ====================
+
+  _buildModernTokyoSkyline() {
+    const skyline = new THREE.Group();
+
+    const facadeMats = [0, 1, 2].map(
+      (v) =>
+        new THREE.MeshStandardMaterial({
+          map: createSkyscraperFacadeTexture(v),
+          roughness: 0.24,
+          metalness: 0.48,
+        })
+    );
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0xdbe5f0, roughness: 0.3, metalness: 0.65 });
+    const darkRoofMat = new THREE.MeshStandardMaterial({ color: 0x263242, roughness: 0.5, metalness: 0.35 });
+    const deckGlowMat = new THREE.MeshStandardMaterial({
+      color: 0xe6f7ff,
+      emissive: 0x72c8ff,
+      emissiveIntensity: 0.8,
+      roughness: 0.15,
+    });
+    const warmBandMat = new THREE.MeshStandardMaterial({
+      color: 0xffe4a8,
+      emissive: 0xf2a638,
+      emissiveIntensity: 0.75,
+      roughness: 0.2,
+    });
+
+    const addBeacon = (parent, x, y, z) => {
+      const bMat = new THREE.MeshBasicMaterial({ color: 0xff3b30 });
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), bMat);
+      b.position.set(x, y, z);
+      parent.add(b);
+      this.skylineBeacons.push({ mat: bMat, phase: Math.random() * Math.PI * 2 });
+    };
+
+    // Sculpted Architectural Skyscraper Builder (Stepped, Slanted, Octagonal — NEVER stiff plain boxes!)
+    const addSculptedTower = ({ x, z, w, d, h, style, variant }) => {
+      const g = new THREE.Group();
+      const fMat = facadeMats[variant % facadeMats.length];
+
+      if (style === 'stepped') {
+        // 3-tier Roppongi Mori Tower stepped silhouette
+        const b1 = new THREE.Mesh(new THREE.BoxGeometry(w, h * 0.56, d), fMat);
+        b1.position.y = h * 0.28;
+        b1.castShadow = true;
+        g.add(b1);
+        const b2 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.8, h * 0.28, d * 0.8), fMat);
+        b2.position.y = h * 0.56 + h * 0.14;
+        g.add(b2);
+        const b3 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.58, h * 0.16, d * 0.58), fMat);
+        b3.position.y = h * 0.84 + h * 0.08;
+        g.add(b3);
+        const crown = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 0.22, d * 0.62), warmBandMat);
+        crown.position.y = h + 0.08;
+        g.add(crown);
+        const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.12, 2.8, 8), steelMat);
+        spire.position.y = h + 1.5;
+        g.add(spire);
+        addBeacon(g, 0, h + 2.95, 0);
+      } else if (style === 'slanted') {
+        // Sleek chamfered glass skyscraper with diagonal sunlit crown (Toranomon / Shinjuku style)
+        const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), fMat);
+        body.position.y = h / 2;
+        body.castShadow = true;
+        g.add(body);
+        // Sculpted angled steel/glass roof prism
+        const crownGeo = new THREE.CylinderGeometry(0.1, Math.hypot(w, d) * 0.5, 2.2, 4);
+        const crown = new THREE.Mesh(crownGeo, fMat);
+        crown.rotation.y = Math.PI / 4;
+        crown.position.y = h + 1.1;
+        g.add(crown);
+        // Warm illuminated sky-lobby ring
+        const band = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.35, d + 0.12), deckGlowMat);
+        band.position.y = h * 0.72;
+        g.add(band);
+        addBeacon(g, 0, h + 2.3, 0);
+      } else if (style === 'cylinder') {
+        // Curved cylindrical glass tower (Tokyo Bay waterfront style)
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.52, w * 0.58, h, 20), fMat);
+        cyl.position.y = h / 2;
+        cyl.castShadow = true;
+        g.add(cyl);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.45, w * 0.52, 0.5, 20), darkRoofMat);
+        cap.position.y = h + 0.25;
+        g.add(cap);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(w * 0.53, 0.09, 8, 24), warmBandMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = h - 0.1;
+        g.add(ring);
+      } else {
+        // Twin-fin modern Tokyo office tower
+        const core = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), fMat);
+        core.position.y = h / 2;
+        core.castShadow = true;
+        g.add(core);
+        [-w * 0.46, w * 0.46].forEach((fx) => {
+          const fin = new THREE.Mesh(new THREE.BoxGeometry(0.24, h + 0.8, d * 0.9), steelMat);
+          fin.position.set(fx, (h + 0.8) / 2, 0);
+          g.add(fin);
+        });
+        const pent = new THREE.Mesh(new THREE.BoxGeometry(w * 0.65, 0.9, d * 0.65), darkRoofMat);
+        pent.position.y = h + 0.45;
+        g.add(pent);
+      }
+
+      g.position.set(x, -1.75, z);
+      g.rotation.y = Math.atan2(-x, -z) * 0.22; // Gently curves facing the courtyard!
+      skyline.add(g);
+    };
+
+    // Iconic Tokyo Skytree-Inspired Tapered Observation Spire (Centerpiece of South Horizon!)
+    const skytree = new THREE.Group();
+    const baseLegs = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 2.3, 9.5, 6), steelMat);
+    baseLegs.position.y = 4.75;
+    baseLegs.castShadow = true;
+    skytree.add(baseLegs);
+    const midShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 1.0, 9.0, 12), steelMat);
+    midShaft.position.y = 14.0;
+    skytree.add(midShaft);
+    // Lower glowing circular Tembo Deck
+    const deck1 = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.25, 1.15, 20), deckGlowMat);
+    deck1.position.y = 12.2;
+    skytree.add(deck1);
+    const deck1Rim = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.1, 8, 24), darkRoofMat);
+    deck1Rim.rotation.x = Math.PI / 2;
+    deck1Rim.position.y = 12.75;
+    skytree.add(deck1Rim);
+    // Upper glowing Tembo Galleria
+    const deck2 = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.85, 0.85, 18), warmBandMat);
+    deck2.position.y = 17.6;
+    skytree.add(deck2);
+    // Soaring Broadcast Antenna Spire
+    const needle = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.32, 7.5, 10), steelMat);
+    needle.position.y = 22.0;
+    skytree.add(needle);
+    addBeacon(skytree, 0, 25.9, 0);
+    skytree.position.set(3.2, -1.75, 34.5);
+    skyline.add(skytree);
+
+    // 16 Architecturally Varied Modern Skyscrapers forming a sweeping Tokyo panorama (+Z arc)
+    const towers = [
+      { x: -24, z: 27, w: 3.4, d: 3.2, h: 11.5, style: 'stepped', variant: 0 },
+      { x: -19, z: 31, w: 3.8, d: 3.5, h: 15.8, style: 'slanted', variant: 1 },
+      { x: -14, z: 29, w: 3.2, d: 3.0, h: 13.0, style: 'cylinder', variant: 2 },
+      { x: -9.5, z: 33.5, w: 4.0, d: 3.6, h: 18.2, style: 'stepped', variant: 0 },
+      { x: -4.8, z: 31, w: 3.5, d: 3.2, h: 14.2, style: 'fin', variant: 1 },
+      { x: -0.8, z: 36, w: 4.2, d: 3.8, h: 19.5, style: 'slanted', variant: 2 },
+      { x: 8.0, z: 32, w: 3.8, d: 3.4, h: 16.5, style: 'stepped', variant: 1 },
+      { x: 13.0, z: 29.5, w: 3.3, d: 3.3, h: 13.8, style: 'cylinder', variant: 0 },
+      { x: 18.0, z: 31.5, w: 4.0, d: 3.4, h: 17.2, style: 'slanted', variant: 2 },
+      { x: 23.5, z: 27.5, w: 3.6, d: 3.2, h: 12.5, style: 'fin', variant: 0 },
+      // Mid-rise foreground towers for rich city depth
+      { x: -16.5, z: 24.5, w: 2.8, d: 2.6, h: 7.8, style: 'fin', variant: 2 },
+      { x: -7.5, z: 25.5, w: 3.0, d: 2.8, h: 8.6, style: 'cylinder', variant: 1 },
+      { x: 1.8, z: 26.5, w: 3.0, d: 2.6, h: 7.4, style: 'fin', variant: 0 },
+      { x: 11.2, z: 25.0, w: 2.9, d: 2.8, h: 9.2, style: 'slanted', variant: 1 },
+      { x: 20.5, z: 24.0, w: 2.8, d: 2.6, h: 7.6, style: 'stepped', variant: 2 },
+    ];
+    towers.forEach(addSculptedTower);
+
+    // Subtle modern waterfront seawall embankment & greenery belt framing the city foreground
+    const parkBeltMat = new THREE.MeshStandardMaterial({ color: 0x4b7f49, roughness: 0.88 });
+    for (let i = -24; i <= 24; i += 4.8) {
+      const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(1.4 + (Math.abs(i) % 3) * 0.25, 1), parkBeltMat);
+      bush.scale.set(1.4, 0.72, 1.1);
+      bush.position.set(i, -1.15, 22.8 + Math.abs(i) * 0.08);
+      skyline.add(bush);
+    }
+
+    // Push skyline cleanly beyond max camera orbit radius (z > 40) so camera NEVER clips a building!
+    skyline.position.set(0, 0, 15.5);
+    skyline.scale.set(1.22, 1.24, 1.12);
+    this.scene.add(skyline);
   }
 
   // ==================== ZERO-FLICKER LUXURY WORLD BOARD ====================
@@ -906,6 +1165,62 @@ export class SceneManager {
       extraGroup.rotation.y = rotY;
       this.scene.add(extraGroup);
 
+      // Subtle 3D Raised Colored Pediment Strip on Country Tiles for tactile richness!
+      if (tile.type === 'country') {
+        const groupColors = {
+          sea: 0xd97736, eastAsia: 0xd94b4b, europeWest: 0x3f7ec2,
+          europeNorth: 0x7d5ba6, americas: 0x3e9a6f, worldIcons: 0xc9972b,
+        };
+        const col = groupColors[tile.group] || 0x3f7ec2;
+        const headerRail = new THREE.Mesh(
+          new THREE.BoxGeometry(TILE_SIZE - 0.22, 0.045, 0.14),
+          new THREE.MeshStandardMaterial({ color: col, roughness: 0.32, metalness: 0.12 })
+        );
+        headerRail.position.set(0, 0.022, -TILE_SIZE / 2 + 0.12);
+        extraGroup.add(headerRail);
+      } else if (tile.type === 'airport') {
+        // Sleek 3D Miniature Passenger Jet parked on Airport tile!
+        const jet = new THREE.Group();
+        const jetBodyMat = new THREE.MeshStandardMaterial({ color: 0xf8fbff, roughness: 0.25, metalness: 0.35 });
+        const jetBlueMat = new THREE.MeshStandardMaterial({ color: 0x1f66b5, roughness: 0.35 });
+        const fuse = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.38, 6, 10), jetBodyMat);
+        fuse.rotation.x = Math.PI / 2;
+        jet.add(fuse);
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.024, 0.14), jetBodyMat);
+        wing.position.set(0, 0, 0.02);
+        jet.add(wing);
+        const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.16, 0.12), jetBlueMat);
+        tailFin.position.set(0, 0.08, -0.2);
+        jet.add(tailFin);
+        jet.position.set(0.55, 0.12, -0.58);
+        jet.rotation.y = -0.55;
+        extraGroup.add(jet);
+      } else if (tile.type === 'chance') {
+        // Floating 3D Glowing Emblem over Kesempatan / Kartu Takdir tiles!
+        const isTakdir = tile.deck === 'takdir';
+        const orb = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.16, 0),
+          new THREE.MeshStandardMaterial({
+            color: isTakdir ? 0xff5a4a : 0xffcb47,
+            emissive: isTakdir ? 0xc92b1e : 0xd98a12,
+            emissiveIntensity: 0.55,
+            roughness: 0.2,
+            metalness: 0.45,
+          })
+        );
+        orb.position.set(0.62, 0.36, -0.62);
+        extraGroup.add(orb);
+        this.floatingTileProps.push({ mesh: orb, baseY: 0.36, phase: tile.index });
+      } else if (tile.type === 'tax') {
+        // Mini 3D Silver-Gold Tax Pillar Accent
+        const taxStack = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.14, 0.16, 0.24, 12),
+          new THREE.MeshStandardMaterial({ color: 0xd9a74a, roughness: 0.28, metalness: 0.7 })
+        );
+        taxStack.position.set(0.62, 0.12, -0.62);
+        extraGroup.add(taxStack);
+      }
+
       this.tileExtras.set(tile.index, {
         group: extraGroup,
         ownerBar: null,
@@ -977,7 +1292,7 @@ export class SceneManager {
     this.diceArenaRing = arenaRing;
     this.scene.add(arenaGroup);
 
-    // 2. 3D Spinning Golden-Ocean Globe + Orbiting Airplane (mounted cleanly at y = 0.05)
+    // 2. Realistic Living Planet Earth Globe (Green forests, Oceans, Deserts, Ice, Swirling Clouds & Blue Atmosphere!)
     const globeStand = new THREE.Group();
     globeStand.position.set(0, 0.05, -4.65);
 
@@ -989,33 +1304,65 @@ export class SceneManager {
     stem.position.y = 0.42;
     globeStand.add(stem);
 
-    const meridian = new THREE.Mesh(new THREE.TorusGeometry(1.06, 0.055, 10, 32), goldMat);
-    meridian.position.y = 1.55;
-    meridian.rotation.z = 0.35;
+    const meridian = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.05, 10, 36), goldMat);
+    meridian.position.y = 1.56;
+    meridian.rotation.z = 0.41; // 23.5 deg Earth axial tilt!
     globeStand.add(meridian);
 
+    // Tilted Earth Assembly
+    const earthTiltGroup = new THREE.Group();
+    earthTiltGroup.position.y = 1.56;
+    earthTiltGroup.rotation.z = 0.41;
+
     const globe = new THREE.Mesh(
-      new THREE.SphereGeometry(0.92, 32, 24),
+      new THREE.SphereGeometry(0.94, 40, 28),
       new THREE.MeshStandardMaterial({
         map: createGlobeTexture(),
-        roughness: 0.26,
-        metalness: 0.2,
+        roughness: 0.42,
+        metalness: 0.06,
       })
     );
-    globe.position.y = 1.55;
     globe.castShadow = true;
-    globeStand.add(globe);
+    earthTiltGroup.add(globe);
     this.globeMesh = globe;
 
+    // Translucent Swirling 3D Cloud Shell slightly above Earth's surface!
+    const clouds = new THREE.Mesh(
+      new THREE.SphereGeometry(0.975, 32, 22),
+      new THREE.MeshStandardMaterial({
+        map: createEarthCloudTexture(),
+        transparent: true,
+        opacity: 0.88,
+        depthWrite: false,
+        roughness: 0.9,
+      })
+    );
+    earthTiltGroup.add(clouds);
+    this.earthCloudsMesh = clouds;
+
+    // Subtle Luminous Sky-Blue Atmospheric Glow Shell
+    const atmo = new THREE.Mesh(
+      new THREE.SphereGeometry(1.03, 28, 20),
+      new THREE.MeshBasicMaterial({
+        color: 0x66c2ff,
+        transparent: true,
+        opacity: 0.16,
+        side: THREE.BackSide,
+        depthWrite: false,
+      })
+    );
+    earthTiltGroup.add(atmo);
+    globeStand.add(earthTiltGroup);
+
     const orbitGroup = new THREE.Group();
-    orbitGroup.position.y = 1.55;
+    orbitGroup.position.y = 1.56;
     const plane = new THREE.Group();
-    const fuselage = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.28, 4, 8), goldMat);
+    const fuselage = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.26, 4, 8), goldMat);
     fuselage.rotation.x = Math.PI / 2;
     plane.add(fuselage);
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.025, 0.1), goldMat);
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.024, 0.09), goldMat);
     plane.add(wing);
-    plane.position.set(1.32, 0.18, 0);
+    plane.position.set(1.36, 0.2, 0);
     plane.rotation.y = Math.PI;
     orbitGroup.add(plane);
     globeStand.add(orbitGroup);
@@ -1331,19 +1678,35 @@ export class SceneManager {
 
   _createMiniHouse(roofColor) {
     const g = new THREE.Group();
-    const wall = new THREE.Mesh(
-      new THREE.BoxGeometry(0.32, 0.24, 0.28),
-      new THREE.MeshStandardMaterial({ color: 0xfffaf0, roughness: 0.45 })
+    // Little lawn base
+    const base = new THREE.Mesh(
+      new THREE.BoxGeometry(0.38, 0.03, 0.34),
+      new THREE.MeshStandardMaterial({ color: 0x4d9956, roughness: 0.8 })
     );
-    wall.position.y = 0.12;
+    base.position.y = 0.015;
+    g.add(base);
+
+    const wall = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 0.26, 0.28),
+      new THREE.MeshStandardMaterial({ color: 0xfffaf0, roughness: 0.42 })
+    );
+    wall.position.y = 0.15;
     wall.castShadow = true;
     g.add(wall);
 
-    const roof = new THREE.Mesh(
-      new THREE.ConeGeometry(0.27, 0.19, 4),
-      new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.35 })
+    // Warm lit window on front
+    const win = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, 0.1, 0.02),
+      new THREE.MeshStandardMaterial({ color: 0xffe49e, emissive: 0xf2a938, emissiveIntensity: 0.6 })
     );
-    roof.position.y = 0.32;
+    win.position.set(0, 0.16, 0.145);
+    g.add(win);
+
+    const roof = new THREE.Mesh(
+      new THREE.ConeGeometry(0.29, 0.21, 4),
+      new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.34 })
+    );
+    roof.position.y = 0.36;
     roof.rotation.y = Math.PI / 4;
     roof.castShadow = true;
     g.add(roof);
@@ -1353,28 +1716,45 @@ export class SceneManager {
   _createMiniHotel(accentColor) {
     const g = new THREE.Group();
     const tower = new THREE.Mesh(
-      new THREE.BoxGeometry(0.56, 0.62, 0.36),
-      new THREE.MeshStandardMaterial({ color: 0xfff2d6, roughness: 0.3, metalness: 0.15 })
+      new THREE.BoxGeometry(0.56, 0.68, 0.38),
+      new THREE.MeshStandardMaterial({ color: 0xf7f1e3, roughness: 0.28, metalness: 0.18 })
     );
-    tower.position.y = 0.31;
+    tower.position.y = 0.34;
     tower.castShadow = true;
     g.add(tower);
 
+    // Glowing warm luxury hotel window strips
+    const winMat = new THREE.MeshStandardMaterial({
+      color: 0xffe599, emissive: 0xf4aa38, emissiveIntensity: 0.7, roughness: 0.2,
+    });
+    [0.24, 0.42, 0.56].forEach((wy) => {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.06, 0.4), winMat);
+      strip.position.y = wy;
+      g.add(strip);
+    });
+
     const crown = new THREE.Mesh(
-      new THREE.BoxGeometry(0.66, 0.11, 0.44),
+      new THREE.BoxGeometry(0.68, 0.12, 0.46),
       new THREE.MeshStandardMaterial({
-        color: 0xffc642, emissive: 0xb8740e, emissiveIntensity: 0.3, roughness: 0.2, metalness: 0.65,
+        color: 0xffc642, emissive: 0xb8740e, emissiveIntensity: 0.32, roughness: 0.2, metalness: 0.7,
       })
     );
-    crown.position.y = 0.66;
+    crown.position.y = 0.72;
     crown.castShadow = true;
     g.add(crown);
 
-    const stripe = new THREE.Mesh(
-      new THREE.BoxGeometry(0.58, 0.09, 0.38),
-      new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.35 })
+    const spire = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.02, 0.04, 0.22, 8),
+      new THREE.MeshStandardMaterial({ color: 0xffd260, metalness: 0.8, roughness: 0.2 })
     );
-    stripe.position.y = 0.14;
+    spire.position.y = 0.88;
+    g.add(spire);
+
+    const stripe = new THREE.Mesh(
+      new THREE.BoxGeometry(0.59, 0.1, 0.41),
+      new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.32 })
+    );
+    stripe.position.y = 0.08;
     g.add(stripe);
     return g;
   }
@@ -1626,11 +2006,21 @@ export class SceneManager {
       this.pondWaterTex.offset.y = Math.sin(t * 0.25) * 0.015;
     }
 
-    // 2. Spinning 3D Globe + Orbiting Airplane + Dice Arena Glow
-    if (this.globeMesh) this.globeMesh.rotation.y += dt * 0.45;
-    if (this.globeOrbitGroup) this.globeOrbitGroup.rotation.y -= dt * 1.15;
+    // 2. Spinning Realistic Earth + Drifting Clouds + Fuji Cloud Belt + Skyline Beacons!
+    if (this.globeMesh) this.globeMesh.rotation.y += dt * 0.38;
+    if (this.earthCloudsMesh) this.earthCloudsMesh.rotation.y += dt * 0.48;
+    if (this.globeOrbitGroup) this.globeOrbitGroup.rotation.y -= dt * 1.1;
+    if (this.fujiCloudsGroup) this.fujiCloudsGroup.rotation.y += dt * 0.05;
     if (this.diceArenaRing) {
       this.diceArenaRing.material.emissiveIntensity = 0.42 + Math.sin(t * 3.0) * 0.18;
+    }
+    for (const fp of this.floatingTileProps) {
+      fp.mesh.position.y = fp.baseY + Math.sin(t * 2.6 + fp.phase) * 0.07;
+      fp.mesh.rotation.y += dt * 1.4;
+    }
+    for (const b of this.skylineBeacons) {
+      const blink = Math.sin(t * 3.2 + b.phase) > 0.25;
+      b.mat.color.setHex(blink ? 0xff4238 : 0x5c1814);
     }
 
     // 3. Deck Lift Pulse

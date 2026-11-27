@@ -326,3 +326,154 @@ export function createRoofTileTexture() {
   tex.repeat.set(3, 2);
   return tex;
 }
+
+/**
+ * Realistic Mount Fuji Volcanic Slope & Jagged Snow-Ravine Texture (for LatheGeometry)
+ * V=0 at base foothills (lush pine forest) -> V=1 at snowy caldera crater summit
+ */
+export function createFujiTexture() {
+  const { c, ctx } = makeCanvas(1024, 512);
+
+  // Base vertical gradient from forest foothills -> volcanic indigo basalt -> summit snow
+  const g = ctx.createLinearGradient(0, 512, 0, 0);
+  g.addColorStop(0.0, '#2F523B');
+  g.addColorStop(0.18, '#3B564B');
+  g.addColorStop(0.36, '#43587A');
+  g.addColorStop(0.62, '#536D94');
+  g.addColorStop(0.75, '#728BB0');
+  g.addColorStop(1.0, '#EDF3FA');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 1024, 512);
+
+  // Volcanic rock striation ridges running vertically from summit
+  for (let i = 0; i < 160; i++) {
+    const x = Math.random() * 1024;
+    ctx.strokeStyle = i % 2 === 0 ? 'rgba(28, 38, 58, 0.24)' : 'rgba(180, 200, 228, 0.16)';
+    ctx.lineWidth = 2 + Math.random() * 6;
+    ctx.beginPath();
+    ctx.moveTo(x, 40 + Math.random() * 80);
+    ctx.lineTo(x + (Math.random() - 0.5) * 35, 512);
+    ctx.stroke();
+  }
+
+  // Iconic Jagged Fuji Snow Cap with organic snow-filled gullies reaching down!
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(1024, 0);
+  ctx.lineTo(1024, 155);
+  const steps = 48;
+  for (let s = steps; s >= 0; s--) {
+    const x = (s / steps) * 1024;
+    // Deep dramatic snow fingers along ravines
+    const finger =
+      Math.sin(s * 0.95) * 44 +
+      Math.cos(s * 2.3) * 28 +
+      Math.sin(s * 4.1) * 14;
+    const y = 165 + finger;
+    ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  // Subtle sunlit alpine blue-lavender shadow shading along lower snow edges
+  const snowShade = ctx.createLinearGradient(0, 80, 0, 230);
+  snowShade.addColorStop(0, 'rgba(255, 255, 255, 0)');
+  snowShade.addColorStop(1, 'rgba(176, 204, 238, 0.35)');
+  ctx.fillStyle = snowShade;
+  ctx.fillRect(0, 80, 1024, 150);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Realistic Modern Tokyo Glass Skyscraper Facade Textures (3 architectural variants)
+ */
+export function createSkyscraperFacadeTexture(variant = 0) {
+  const { c, ctx } = makeCanvas(256, 512);
+
+  const palettes = [
+    // 0: Crisp Sky-Reflecting Blue-Steel Curtain Wall
+    { base: '#426182', mullion: '#26394F', glassA: '#7FA9D1', glassB: '#A8CBE8', warmLit: '#FFE4A8' },
+    // 1: Warm Champagne-Silver High-Rise (Roppongi / Marunouchi style)
+    { base: '#5E6875', mullion: '#363E4A', glassA: '#8DA4BD', glassB: '#B8C9DB', warmLit: '#FFD891' },
+    // 2: Sleek Dark Slate Architectural Tower with warm amber office bands
+    { base: '#2D3A4E', mullion: '#1B2433', glassA: '#5E80A6', glassB: '#85A7C9', warmLit: '#FFE099' },
+  ];
+  const pal = palettes[variant % palettes.length];
+
+  ctx.fillStyle = pal.base;
+  ctx.fillRect(0, 0, 256, 512);
+
+  // Subtle vertical sky reflection gradient
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, 512);
+  skyGrad.addColorStop(0, 'rgba(220, 240, 255, 0.28)');
+  skyGrad.addColorStop(0.55, 'rgba(255, 224, 198, 0.14)');
+  skyGrad.addColorStop(1, 'rgba(20, 32, 48, 0.25)');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, 256, 512);
+
+  const cols = 8;
+  const rows = 24;
+  const cw = 256 / cols;
+  const rh = 512 / rows;
+
+  for (let r = 0; r < rows; r++) {
+    // Structural floor slab band every floor, heavier mechanical floor every 8 floors
+    const isMech = r % 8 === 0 && r > 0;
+    for (let col = 0; col < cols; col++) {
+      const x = col * cw + 3;
+      const y = r * rh + 3;
+      const w = cw - 6;
+      const h = rh - 6;
+
+      if (isMech) {
+        ctx.fillStyle = pal.mullion;
+        ctx.fillRect(x, y, w, h);
+        continue;
+      }
+
+      // Varied natural window reflectivity + warm interior office lights
+      const hash = Math.sin(r * 19.3 + col * 37.7 + variant * 11) * 0.5 + 0.5;
+      if (hash > 0.78) {
+        ctx.fillStyle = pal.warmLit;
+      } else if (hash > 0.35) {
+        ctx.fillStyle = pal.glassA;
+      } else {
+        ctx.fillStyle = pal.glassB;
+      }
+      ctx.fillRect(x, y, w, h);
+
+      // Subtle diagonal glass highlight reflection
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + w * 0.6, y);
+      ctx.lineTo(x, y + h * 0.7);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Horizontal aluminum spandrel line
+    ctx.fillStyle = pal.mullion;
+    ctx.fillRect(0, r * rh, 256, isMech ? 4 : 2);
+  }
+
+  // Vertical mullions
+  ctx.fillStyle = pal.mullion;
+  for (let col = 0; col <= cols; col++) {
+    ctx.fillRect(col * cw - 1, 0, 2, 512);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
