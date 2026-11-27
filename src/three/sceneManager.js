@@ -1,14 +1,24 @@
 // ==========================================================================
-// KuniPoly 3D World — Luminous Kyoto Sanctuary + Luxury Glowing World Board
-// Features: Spinning 3D Globe + Orbiting Airplane, Gold-Rimmed Dice Arena,
-// Illustrated 3D Card Decks, Corner Miniatures (START Arch, Jail Bars,
-// Dynamic Free Parking Gold Coins), Active Tile Glow, & 3D Coin/Star Bursts!
+// KuniPoly 3D World — Studio-Grade Realistic Kyoto Garden Courtyard
+// - ZERO Z-Fighting: Strict non-coplanar elevation layers + near=1.0 depth precision
+// - RoomEnvironment PBR studio reflections for realistic gold, wood, stone & water
+// - Grounded architecture: Hinoki veranda deck, Kyoto stone terrace, stone-edged
+//   Koi pond, Karesansui raked Zen gravel gardens, Tsukiji-bei temple wall,
+//   5-story Pagoda, Shoji Tea Pavilion, arched bridge & stone-mounted lanterns
+// - Real botanical Sakura trees (curved bark branches + layered blossom foliage)
+//   and real segmented node bamboo with feathery leaf sprays
+// - Clickable living 3D animals with bespoke species reactions!
 // ==========================================================================
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { BOARD_TILES } from '../data/boardData.js';
-import { createAnimalPawn, animateLivingAnimal } from './animalFactory.js';
+import {
+  createAnimalPawn,
+  animateLivingAnimal,
+  startAnimalReaction,
+} from './animalFactory.js';
 import {
   createTileTexture,
   createCenterBoardTexture,
@@ -17,11 +27,22 @@ import {
   createGlobeTexture,
   createDiceMaterials,
 } from './boardTextures.js';
+import {
+  createHinokiDeckTexture,
+  createKyotoStoneTexture,
+  createZenGravelTexture,
+  createPondWaterTexture,
+  createSakuraClusterTexture,
+  createBambooLeafTexture,
+  createCherryBarkTexture,
+  createRoofTileTexture,
+} from './environmentTextures.js';
 
 const TILE_SIZE = 2.05;
 const GRID_N = 8;
 const BOARD_SPAN = GRID_N * TILE_SIZE;
 const BOARD_HALF = BOARD_SPAN / 2;
+const TILE_TOP_Y = 0.10; // Exact clean elevation of tile top surface
 
 function tileIndexToGrid(index) {
   const i = ((index % 28) + 28) % 28;
@@ -56,13 +77,24 @@ function createJapaneseSkyTexture() {
   c.height = 512;
   const ctx = c.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, 0, 512);
-  g.addColorStop(0.0, '#4E82BF');
-  g.addColorStop(0.36, '#8BBBE8');
-  g.addColorStop(0.62, '#F7D2CC');
-  g.addColorStop(0.8, '#FDE3C2');
-  g.addColorStop(1.0, '#D9E8F6');
+  g.addColorStop(0.0, '#467BB8');
+  g.addColorStop(0.35, '#86B6E5');
+  g.addColorStop(0.6, '#F4D4CB');
+  g.addColorStop(0.78, '#FCE4C6');
+  g.addColorStop(1.0, '#DCE7F2');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 512, 512);
+
+  // Soft painterly golden spring clouds
+  ctx.fillStyle = 'rgba(255, 250, 244, 0.28)';
+  [
+    [110, 210, 95, 22], [350, 185, 115, 25], [240, 260, 130, 20],
+    [430, 275, 85, 18], [75, 290, 90, 18],
+  ].forEach(([cx, cy, rx, ry]) => {
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -70,38 +102,49 @@ function createJapaneseSkyTexture() {
 }
 
 export class SceneManager {
-  constructor(container, { onTileClick } = {}) {
+  constructor(container, { onTileClick, onPawnClick } = {}) {
     this.container = container;
     this.onTileClick = onTileClick;
+    this.onPawnClick = onPawnClick;
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xc8dcf0);
-    this.scene.fog = new THREE.FogExp2(0xdce6f4, 0.0062);
+    this.scene.fog = new THREE.FogExp2(0xdde6f2, 0.0052);
 
+    // near = 1.0 gives 10x higher depth-buffer precision -> ZERO Z-fighting!
     this.camera = new THREE.PerspectiveCamera(
-      43,
+      42,
       container.clientWidth / Math.max(container.clientHeight, 1),
-      0.1,
-      200
+      1.0,
+      190
     );
-    this.camera.position.set(0, 19.2, 22.4);
+    this.camera.position.set(0, 19.5, 22.8);
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
     this.renderer.setSize(container.clientWidth, container.clientHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = 1.06;
     container.appendChild(this.renderer.domElement);
+
+    // Physical studio IBL environment map for authentic metallic brass, water, & wood reflections!
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.45;
+    pmrem.dispose();
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.065;
-    this.controls.maxPolarAngle = Math.PI / 2.22;
-    this.controls.minPolarAngle = 0.28;
+    this.controls.maxPolarAngle = Math.PI / 2.24;
+    this.controls.minPolarAngle = 0.25;
     this.controls.minDistance = 9.5;
-    this.controls.maxDistance = 36;
+    this.controls.maxDistance = 38;
     this.controls.target.set(0, 0, 0);
 
     this.cameraMode = 'isometric';
@@ -120,8 +163,8 @@ export class SceneManager {
     this.popAnimations = [];
     this.burstParticles = [];
     this.diceMeshes = [];
+    this.pondWaterTex = null;
 
-    // Animated centerpiece references
     this.globeMesh = null;
     this.globeOrbitGroup = null;
     this.diceArenaRing = null;
@@ -137,8 +180,8 @@ export class SceneManager {
     this.pointerDownPos = { x: 0, y: 0 };
 
     this._buildLights();
-    this._buildKyotoSanctuary();
-    this._buildWorldBoard();
+    this._buildRealisticKyotoCourtyard();
+    this._buildZeroFlickerBoard();
     this._buildCenterpieceAndCorners();
     this._buildDice();
 
@@ -147,37 +190,191 @@ export class SceneManager {
   }
 
   _buildLights() {
-    const hemi = new THREE.HemisphereLight(0xf6faff, 0xd8c3a5, 1.38);
+    const hemi = new THREE.HemisphereLight(0xf6faff, 0xcab9a2, 0.95);
     this.scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xfff6e5, 1.78);
-    sun.position.set(12, 24, 15);
+    const sun = new THREE.DirectionalLight(0xfff4e0, 1.55);
+    sun.position.set(14, 26, 16);
     sun.castShadow = true;
     sun.shadow.mapSize.width = 2048;
     sun.shadow.mapSize.height = 2048;
-    sun.shadow.camera.near = 4;
-    sun.shadow.camera.far = 56;
-    const d = 16;
+    sun.shadow.camera.near = 6;
+    sun.shadow.camera.far = 64;
+    const d = 22;
     sun.shadow.camera.left = -d;
     sun.shadow.camera.right = d;
     sun.shadow.camera.top = d;
     sun.shadow.camera.bottom = -d;
-    sun.shadow.bias = -0.0004;
+    sun.shadow.bias = -0.0005;
     this.scene.add(sun);
 
-    const rim = new THREE.DirectionalLight(0xffcdb0, 0.8);
-    rim.position.set(-14, 11, -18);
+    const rim = new THREE.DirectionalLight(0xffcfb0, 0.6);
+    rim.position.set(-16, 12, -20);
     this.scene.add(rim);
 
-    // Warm golden glow right over the Dice Arena & Spinning Globe!
-    const centerGlow = new THREE.PointLight(0xffd27a, 3.2, 13, 1.5);
-    centerGlow.position.set(0, 3.8, 0);
+    const centerGlow = new THREE.PointLight(0xffd27a, 2.6, 12, 1.5);
+    centerGlow.position.set(0, 3.6, 0);
     this.scene.add(centerGlow);
   }
 
-  _buildKyotoSanctuary() {
+  // ==================== REALISTIC BOTANICAL TREES & BAMBOO ====================
+
+  _createRealisticSakuraTree(barkMat, blossomMat) {
+    const tree = new THREE.Group();
+
+    const addLimb = (p1, p2, rBot, rTop) => {
+      const dir = new THREE.Vector3().subVectors(p2, p1);
+      const len = dir.length();
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, len, 8), barkMat);
+      cyl.position.copy(p1).add(p2).multiplyScalar(0.5);
+      cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      cyl.castShadow = true;
+      cyl.receiveShadow = true;
+      tree.add(cyl);
+    };
+
+    // Gnarled curved main cherry trunk
+    const t0 = new THREE.Vector3(0, 0, 0);
+    const t1 = new THREE.Vector3(0.22, 1.6, 0.12);
+    const t2 = new THREE.Vector3(-0.08, 3.1, -0.05);
+    addLimb(t0, t1, 0.44, 0.32);
+    addLimb(t1, t2, 0.32, 0.21);
+
+    // Exposed gnarled roots gripping the soil
+    for (let r = 0; r < 4; r++) {
+      const a = (r / 4) * Math.PI * 2 + 0.4;
+      addLimb(
+        new THREE.Vector3(Math.cos(a) * 0.25, 0.38, Math.sin(a) * 0.25),
+        new THREE.Vector3(Math.cos(a) * 0.85, -0.05, Math.sin(a) * 0.85),
+        0.15,
+        0.07
+      );
+    }
+
+    // 5 Sweeping asymmetrical cherry branches + sub-twigs
+    const branchTips = [
+      new THREE.Vector3(-2.0, 4.4, 0.7),
+      new THREE.Vector3(1.9, 4.5, 0.6),
+      new THREE.Vector3(-1.3, 4.9, -1.4),
+      new THREE.Vector3(1.6, 4.2, -1.5),
+      new THREE.Vector3(0.15, 5.4, 0.15),
+    ];
+
+    const planeGeo = new THREE.PlaneGeometry(1.75, 1.75);
+    branchTips.forEach((tip, bIdx) => {
+      const mid = t2.clone().lerp(tip, 0.52);
+      mid.y += 0.28;
+      addLimb(t2, mid, 0.17, 0.11);
+      addLimb(mid, tip, 0.11, 0.05);
+
+      // Sub-twig fork
+      const subTip = tip.clone().add(new THREE.Vector3((bIdx % 2 === 0 ? -0.7 : 0.7), 0.45, 0.45));
+      addLimb(mid, subTip, 0.09, 0.04);
+
+      // Layered criss-crossing botanical blossom foliage cards around each branch tip!
+      [tip, subTip, mid.clone().add(new THREE.Vector3(0, 0.35, 0))].forEach((anchor) => {
+        for (let c = 0; c < 4; c++) {
+          const card = new THREE.Mesh(planeGeo, blossomMat);
+          card.position.set(
+            anchor.x + (Math.random() - 0.5) * 0.9,
+            anchor.y + (Math.random() - 0.5) * 0.55,
+            anchor.z + (Math.random() - 0.5) * 0.9
+          );
+          card.rotation.set(
+            (Math.random() - 0.5) * 1.1,
+            Math.random() * Math.PI * 2,
+            (Math.random() - 0.5) * 0.8
+          );
+          const sc = 0.78 + Math.random() * 0.52;
+          card.scale.setScalar(sc);
+          tree.add(card);
+        }
+      });
+    });
+
+    return tree;
+  }
+
+  _createRealisticBambooStalk(culmMat, nodeMat, leafMat, height) {
+    const stalk = new THREE.Group();
+    const segLen = 0.85;
+    const segCount = Math.max(4, Math.floor(height / segLen));
+
+    for (let i = 0; i < segCount; i++) {
+      const r = 0.085 - i * 0.005;
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.95, r, segLen - 0.03, 8), culmMat);
+      seg.position.y = i * segLen + segLen / 2;
+      seg.castShadow = true;
+      stalk.add(seg);
+
+      // Characteristic raised bamboo node ring (Fushi)
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 1.04, 0.018, 6, 12), nodeMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = (i + 1) * segLen;
+      stalk.add(ring);
+
+      // Delicate feathery bamboo leaf sprays on the upper segments
+      if (i >= segCount - 3) {
+        const leafGeo = new THREE.PlaneGeometry(1.55, 1.55);
+        for (let l = 0; l < 2; l++) {
+          const spray = new THREE.Mesh(leafGeo, leafMat);
+          const angle = i * 2.1 + l * Math.PI;
+          spray.position.set(Math.cos(angle) * 0.48, (i + 1) * segLen + 0.15, Math.sin(angle) * 0.48);
+          spray.rotation.set(0.25, angle, -0.2);
+          stalk.add(spray);
+        }
+      }
+    }
+
+    return stalk;
+  }
+
+  _createStoneToroLantern(stoneMat, glowMat) {
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 0.25, 6), stoneMat);
+    base.position.y = 0.125;
+    base.castShadow = true;
+    g.add(base);
+
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.92, 6), stoneMat);
+    post.position.y = 0.7;
+    post.castShadow = true;
+    g.add(post);
+
+    const shelf = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.28, 0.18, 6), stoneMat);
+    shelf.position.y = 1.24;
+    g.add(shelf);
+
+    // Carved Firebox with warm candle light inside
+    const fire = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.4, 0.36), glowMat);
+    fire.position.y = 1.52;
+    g.add(fire);
+
+    // Corner carved stone posts around firebox
+    [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]].forEach(([px, pz]) => {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.42, 0.06), stoneMat);
+      p.position.set(px, 1.52, pz);
+      g.add(p);
+    });
+
+    // Sweeping hexagonal stone roof + jewel finial (Hoju)
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.38, 6), stoneMat);
+    roof.position.y = 1.9;
+    roof.castShadow = true;
+    g.add(roof);
+
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), stoneMat);
+    finial.position.y = 2.13;
+    g.add(finial);
+    return g;
+  }
+
+  // ==================== GROUNDED REALISTIC KYOTO COURTYARD ====================
+
+  _buildRealisticKyotoCourtyard() {
+    // 1. Sky Dome
     const skyDome = new THREE.Mesh(
-      new THREE.SphereGeometry(95, 32, 20),
+      new THREE.SphereGeometry(100, 32, 20),
       new THREE.MeshBasicMaterial({
         map: createJapaneseSkyTexture(),
         side: THREE.BackSide,
@@ -186,325 +383,415 @@ export class SceneManager {
     );
     this.scene.add(skyDome);
 
-    const pond = new THREE.Mesh(
-      new THREE.CircleGeometry(84, 52),
-      new THREE.MeshStandardMaterial({ color: 0x5c96bd, roughness: 0.22, metalness: 0.26 })
-    );
-    pond.rotation.x = -Math.PI / 2;
-    pond.position.y = -1.65;
-    pond.receiveShadow = true;
-    this.scene.add(pond);
-
-    const sunDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(5.8, 36),
-      new THREE.MeshBasicMaterial({ color: 0xfff3d4, fog: false })
-    );
-    sunDisc.position.set(-9, 13.5, -40);
-    this.scene.add(sunDisc);
-
-    const fujiGroup = new THREE.Group();
-    const fujiBody = new THREE.Mesh(
-      new THREE.ConeGeometry(15, 12.6, 32),
-      new THREE.MeshStandardMaterial({ color: 0x486690, roughness: 0.85 })
-    );
-    fujiBody.position.set(0, 4.4, 0);
-    fujiGroup.add(fujiBody);
-    const fujiSnow = new THREE.Mesh(
-      new THREE.ConeGeometry(5.0, 4.2, 32),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 })
-    );
-    fujiSnow.position.set(0, 8.7, 0);
-    fujiGroup.add(fujiSnow);
-    fujiGroup.position.set(4.5, -1.7, -27);
-    this.scene.add(fujiGroup);
-
-    const vermilionMat = new THREE.MeshStandardMaterial({ color: 0xde3f31, roughness: 0.38 });
-    const darkRoofMat = new THREE.MeshStandardMaterial({ color: 0x262e3f, roughness: 0.5 });
-    const woodDeckMat = new THREE.MeshStandardMaterial({ color: 0x9c6844, roughness: 0.55 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xeab43c, roughness: 0.28, metalness: 0.6 });
-
-    // Grand Torii Gate
-    const torii = new THREE.Group();
-    [-3.5, 3.5].forEach((x) => {
-      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 7.0, 14), vermilionMat);
-      pillar.position.set(x, 1.8, 0);
-      pillar.castShadow = true;
-      torii.add(pillar);
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.52, 0.7, 12), darkRoofMat);
-      base.position.set(x, -1.4, 0);
-      torii.add(base);
+    // Shared Realistic PBR Materials
+    const hinokiMat = new THREE.MeshStandardMaterial({ map: createHinokiDeckTexture(), roughness: 0.62 });
+    const stonePaveMat = new THREE.MeshStandardMaterial({ map: createKyotoStoneTexture(), roughness: 0.85 });
+    const zenGravelMat = new THREE.MeshStandardMaterial({ map: createZenGravelTexture(), roughness: 0.92 });
+    const barkMat = new THREE.MeshStandardMaterial({ map: createCherryBarkTexture(), roughness: 0.88 });
+    const roofTileMat = new THREE.MeshStandardMaterial({ map: createRoofTileTexture(), roughness: 0.55 });
+    const darkTimberMat = new THREE.MeshStandardMaterial({ color: 0x2c221d, roughness: 0.65 });
+    const plasterMat = new THREE.MeshStandardMaterial({ color: 0xf4efe3, roughness: 0.78 });
+    const vermilionMat = new THREE.MeshStandardMaterial({ color: 0xd63b2f, roughness: 0.36 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xeab43c, roughness: 0.25, metalness: 0.7 });
+    const stoneRockMat = new THREE.MeshStandardMaterial({ color: 0x7b8287, roughness: 0.9 });
+    const mossMat = new THREE.MeshStandardMaterial({ color: 0x4d7d47, roughness: 0.88 });
+    const lanternGlowMat = new THREE.MeshStandardMaterial({
+      color: 0xffebbd, emissive: 0xf5a63d, emissiveIntensity: 0.95, roughness: 0.35,
     });
-    const kasagi = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.55, 0.8), vermilionMat);
-    kasagi.position.set(0, 5.4, 0);
-    torii.add(kasagi);
-    const kasagiCap = new THREE.Mesh(new THREE.BoxGeometry(11.1, 0.28, 0.92), darkRoofMat);
-    kasagiCap.position.set(0, 5.75, 0);
-    torii.add(kasagiCap);
-    const nuki = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.42, 0.55), vermilionMat);
-    nuki.position.set(0, 4.0, 0);
-    torii.add(nuki);
-    const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.0, 0.58), darkRoofMat);
-    plaque.position.set(0, 4.7, 0);
-    torii.add(plaque);
-    torii.position.set(0, -0.3, -15.6);
-    this.scene.add(torii);
 
-    // Arched Red Wooden Bridge (Taiko-bashi)
+    const blossomMat = new THREE.MeshStandardMaterial({
+      map: createSakuraClusterTexture(),
+      alphaTest: 0.28,
+      transparent: false,
+      side: THREE.DoubleSide,
+      roughness: 0.75,
+    });
+    const bambooCulmMat = new THREE.MeshStandardMaterial({ color: 0x5c8c46, roughness: 0.42 });
+    const bambooNodeMat = new THREE.MeshStandardMaterial({ color: 0x3a5e2c, roughness: 0.55 });
+    const bambooLeafMat = new THREE.MeshStandardMaterial({
+      map: createBambooLeafTexture(),
+      alphaTest: 0.26,
+      transparent: false,
+      side: THREE.DoubleSide,
+      roughness: 0.7,
+    });
+
+    // 2. Outer Zen Gravel Courtyard Ground (Raked Karesansui Garden — NO infinite flat blue void!)
+    const outerGarden = new THREE.Mesh(new THREE.CircleGeometry(90, 56), zenGravelMat);
+    outerGarden.rotation.x = -Math.PI / 2;
+    outerGarden.position.y = -1.75;
+    outerGarden.receiveShadow = true;
+    this.scene.add(outerGarden);
+
+    // 3. Sculpted Kyoto Koi Pond Basin (Nested naturally around the Courtyard Terrace!)
+    // Outer stone curb ring around the pond
+    const pondOuterCurb = new THREE.Mesh(
+      new THREE.RingGeometry(15.6, 17.6, 48),
+      stonePaveMat
+    );
+    pondOuterCurb.rotation.x = -Math.PI / 2;
+    pondOuterCurb.position.y = -1.72;
+    pondOuterCurb.receiveShadow = true;
+    this.scene.add(pondOuterCurb);
+
+    // Shimmering Koi Pond Water Surface confined cleanly inside radius 16.0
+    this.pondWaterTex = createPondWaterTexture();
+    const pondWater = new THREE.Mesh(
+      new THREE.CircleGeometry(15.9, 48),
+      new THREE.MeshStandardMaterial({
+        map: this.pondWaterTex,
+        roughness: 0.14,
+        metalness: 0.22,
+      })
+    );
+    pondWater.rotation.x = -Math.PI / 2;
+    pondWater.position.y = -1.66;
+    pondWater.receiveShadow = true;
+    this.scene.add(pondWater);
+
+    // 4. REAL Grounded Courtyard Platform Holding the Board (Stone Base + Hinoki Engawa Deck!)
+    // Solid Stone Retaining Island (Ishigaki) rising out of the Koi Pond
+    const stoneIsland = new THREE.Mesh(
+      new THREE.BoxGeometry(BOARD_SPAN + 5.6, 0.72, BOARD_SPAN + 5.6),
+      stonePaveMat
+    );
+    stoneIsland.position.y = -1.48;
+    stoneIsland.receiveShadow = true;
+    stoneIsland.castShadow = true;
+    this.scene.add(stoneIsland);
+
+    // Raised Hinoki Wooden Veranda Deck (Engawa) resting cleanly atop the stone terrace
+    const woodDeck = new THREE.Mesh(
+      new THREE.BoxGeometry(BOARD_SPAN + 3.2, 0.34, BOARD_SPAN + 3.2),
+      hinokiMat
+    );
+    woodDeck.position.y = -0.96;
+    woodDeck.receiveShadow = true;
+    woodDeck.castShadow = true;
+    this.scene.add(woodDeck);
+
+    // Dark cedar beam border around the Hinoki veranda
+    const deckRimMat = darkTimberMat;
+    const deckHalf = (BOARD_SPAN + 3.2) / 2;
+    [
+      [0, deckHalf, BOARD_SPAN + 3.4, 0.22],
+      [0, -deckHalf, BOARD_SPAN + 3.4, 0.22],
+      [deckHalf, 0, 0.22, BOARD_SPAN + 3.4],
+      [-deckHalf, 0, 0.22, BOARD_SPAN + 3.4],
+    ].forEach(([rx, rz, rw, rd]) => {
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(rw, 0.38, rd), deckRimMat);
+      beam.position.set(rx, -0.96, rz);
+      this.scene.add(beam);
+    });
+
+    // 5. GROUNDED Stone Toro Lanterns at the 4 Stone Courtyard Corners (STANDING ON SOLID STONE!)
+    const lanternCorner = BOARD_HALF + 2.15;
+    [
+      [-lanternCorner, -lanternCorner],
+      [lanternCorner, -lanternCorner],
+      [-lanternCorner, lanternCorner],
+      [lanternCorner, lanternCorner],
+    ].forEach(([lx, lz], idx) => {
+      const toro = this._createStoneToroLantern(stoneRockMat, lanternGlowMat);
+      toro.position.set(lx, -1.12, lz); // Stands squarely on top of stoneIsland (y = -1.12)!
+      this.scene.add(toro);
+
+      if (idx === 0 || idx === 3) {
+        const pt = new THREE.PointLight(0xffb85e, 2.2, 13, 1.6);
+        pt.position.set(lx, 0.5, lz);
+        this.scene.add(pt);
+        this.lanternLights.push(pt);
+      }
+    });
+
+    // Natural River Boulders & Mossy Rocks lining the stone pond shoreline
+    for (let i = 0; i < 28; i++) {
+      const angle = (i / 28) * Math.PI * 2;
+      // Leave clean opening at the north bridge entrance
+      if (Math.abs(Math.sin(angle) + 1) < 0.08 && Math.abs(Math.cos(angle)) < 0.22) continue;
+      const dist = 15.8 + (i % 3) * 0.45;
+      const rock = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.45 + (i % 4) * 0.16, 1),
+        i % 3 === 0 ? mossMat : stoneRockMat
+      );
+      rock.scale.set(1.25, 0.62, 1.0);
+      rock.position.set(Math.cos(angle) * dist, -1.52, Math.sin(angle) * dist);
+      rock.rotation.y = i * 1.1;
+      rock.castShadow = true;
+      rock.receiveShadow = true;
+      this.scene.add(rock);
+    }
+
+    // 6. Arched Red Wooden Bridge (Grounded from North Stone Terrace across Pond to Outer Bank!)
     const bridge = new THREE.Group();
-    for (let i = 0; i < 9; i++) {
-      const u = i / 8;
-      const z = -9.2 - u * 5.8;
-      const archY = -1.25 + Math.sin(u * Math.PI) * 1.15;
-      const plank = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.18, 0.68), woodDeckMat);
+    for (let i = 0; i < 10; i++) {
+      const u = i / 9;
+      const z = -10.8 - u * 5.6;
+      const archY = -1.2 + Math.sin(u * Math.PI) * 1.05;
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.2, 0.65), hinokiMat);
       plank.position.set(0, archY, z);
-      plank.rotation.x = Math.cos(u * Math.PI) * 0.22;
+      plank.rotation.x = Math.cos(u * Math.PI) * 0.2;
       plank.receiveShadow = true;
+      plank.castShadow = true;
       bridge.add(plank);
 
-      [-1.5, 1.5].forEach((rx) => {
-        if (i % 2 === 0) {
-          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.95, 8), vermilionMat);
+      [-1.58, 1.58].forEach((rx) => {
+        if (i % 3 === 0 || i === 9) {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.96, 8), vermilionMat);
           post.position.set(rx, archY + 0.48, z);
           bridge.add(post);
-          const cap = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), goldMat);
+          const cap = new THREE.Mesh(new THREE.SphereGeometry(0.115, 8, 8), goldMat);
           cap.position.set(rx, archY + 0.98, z);
           bridge.add(cap);
         }
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.78), vermilionMat);
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.72), vermilionMat);
         rail.position.set(rx, archY + 0.82, z);
         bridge.add(rail);
       });
     }
     this.scene.add(bridge);
 
-    // 5-Story Pagoda (Left Island)
+    // Paved Stone Walkway beyond bridge under the Torii Gate
+    const pathWalk = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.14, 8.5), stonePaveMat);
+    pathWalk.position.set(0, -1.7, -20.2);
+    pathWalk.receiveShadow = true;
+    this.scene.add(pathWalk);
+
+    // 7. Grand Vermilion Torii Gate grounded solidly on the North Stone Path!
+    const torii = new THREE.Group();
+    [-3.4, 3.4].forEach((x) => {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.56, 0.75, 12), darkTimberMat);
+      base.position.set(x, 0.35, 0);
+      torii.add(base);
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 6.8, 14), vermilionMat);
+      pillar.position.set(x, 3.6, 0);
+      pillar.castShadow = true;
+      torii.add(pillar);
+    });
+    const kasagi = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.52, 0.8), vermilionMat);
+    kasagi.position.set(0, 7.1, 0);
+    torii.add(kasagi);
+    const kasagiCap = new THREE.Mesh(new THREE.BoxGeometry(11.1, 0.28, 0.95), roofTileMat);
+    kasagiCap.position.set(0, 7.45, 0);
+    torii.add(kasagiCap);
+    const nuki = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.4, 0.52), vermilionMat);
+    nuki.position.set(0, 5.7, 0);
+    torii.add(nuki);
+    const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.0, 0.56), darkTimberMat);
+    plaque.position.set(0, 6.4, 0);
+    torii.add(plaque);
+    torii.position.set(0, -1.72, -18.2);
+    this.scene.add(torii);
+
+    // 8. Traditional Kyoto Temple Courtyard Wall (Tsukiji-bei) flanking the Torii Gate!
+    [-1, 1].forEach((side) => {
+      const wallGroup = new THREE.Group();
+      const baseStone = new THREE.Mesh(new THREE.BoxGeometry(14, 0.8, 0.7), stonePaveMat);
+      baseStone.position.y = 0.4;
+      wallGroup.add(baseStone);
+      const plaster = new THREE.Mesh(new THREE.BoxGeometry(14, 2.2, 0.55), plasterMat);
+      plaster.position.y = 1.9;
+      plaster.castShadow = true;
+      plaster.receiveShadow = true;
+      wallGroup.add(plaster);
+      // Timber vertical beams on plaster wall
+      for (let bx = -6; bx <= 6; bx += 3) {
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.25, 0.62), darkTimberMat);
+        beam.position.set(bx, 1.9, 0);
+        wallGroup.add(beam);
+      }
+      const wallRoof = new THREE.Mesh(new THREE.BoxGeometry(14.6, 0.35, 1.25), roofTileMat);
+      wallRoof.position.y = 3.12;
+      wallRoof.castShadow = true;
+      wallGroup.add(wallRoof);
+
+      wallGroup.position.set(side * 12.2, -1.75, -19.2);
+      this.scene.add(wallGroup);
+    });
+
+    // 9. 5-Story Kyoto Pagoda perched on Left Mossy Garden Hillock
     const pagoda = new THREE.Group();
-    const mossMat = new THREE.MeshStandardMaterial({ color: 0x568d54, roughness: 0.85 });
-    const whiteWallMat = new THREE.MeshStandardMaterial({ color: 0xfaf6ec, roughness: 0.6 });
-    const islandL = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 5.2, 0.7, 16), mossMat);
-    islandL.position.y = -1.35;
-    pagoda.add(islandL);
+    const hillL = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 6.2, 1.2, 18), mossMat);
+    hillL.position.y = 0.6;
+    hillL.receiveShadow = true;
+    pagoda.add(hillL);
+    const foundationL = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.6, 4.4), stonePaveMat);
+    foundationL.position.y = 1.4;
+    pagoda.add(foundationL);
+
     for (let tier = 0; tier < 5; tier++) {
       const scale = 1 - tier * 0.13;
-      const y = -0.5 + tier * 1.48;
-      const core = new THREE.Mesh(new THREE.BoxGeometry(2.4 * scale, 1.1, 2.4 * scale), whiteWallMat);
+      const y = 2.25 + tier * 1.48;
+      const core = new THREE.Mesh(new THREE.BoxGeometry(2.5 * scale, 1.08, 2.5 * scale), plasterMat);
       core.position.y = y;
       core.castShadow = true;
       pagoda.add(core);
       [-1, 1].forEach((sx) => {
         [-1, 1].forEach((sz) => {
-          const col = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.15, 0.18), vermilionMat);
-          col.position.set(sx * 1.18 * scale, y, sz * 1.18 * scale);
+          const col = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.12, 0.18), vermilionMat);
+          col.position.set(sx * 1.22 * scale, y, sz * 1.22 * scale);
           pagoda.add(col);
         });
       });
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(2.6 * scale, 0.75, 4), darkRoofMat);
-      roof.position.y = y + 0.85;
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(2.7 * scale, 0.78, 4), roofTileMat);
+      roof.position.y = y + 0.86;
       roof.rotation.y = Math.PI / 4;
       roof.castShadow = true;
       pagoda.add(roof);
     }
-    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, 2.2, 10), goldMat);
-    spire.position.y = 7.7;
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, 2.3, 10), goldMat);
+    spire.position.y = 10.6;
     pagoda.add(spire);
-    pagoda.position.set(-14.2, 0, -11.5);
+    pagoda.position.set(-16.5, -1.75, -15.5);
     this.scene.add(pagoda);
 
-    // Tea Pavilion (Right Island)
+    // 10. Shoji Tea Pavilion (Azumaya) grounded on Right Mossy Garden Hillock
     const pavilion = new THREE.Group();
-    const islandR = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 5.0, 0.7, 16), mossMat);
-    islandR.position.y = -1.35;
-    pavilion.add(islandR);
-    const shojiGlow = new THREE.MeshStandardMaterial({
-      color: 0xfff0cc,
-      emissive: 0xf4a842,
-      emissiveIntensity: 0.45,
-      roughness: 0.4,
-    });
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.35, 3.6), woodDeckMat);
-    deck.position.y = -0.82;
-    pavilion.add(deck);
-    const room = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.1, 2.7), shojiGlow);
-    room.position.y = 0.4;
-    pavilion.add(room);
-    [-1.6, 0, 1.6].forEach((x) => {
-      const p = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.2, 2.8), darkRoofMat);
-      p.position.set(x, 0.4, 0);
+    const hillR = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 6.0, 1.1, 18), mossMat);
+    hillR.position.y = 0.55;
+    hillR.receiveShadow = true;
+    pavilion.add(hillR);
+    const pavDeck = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.36, 4.0), hinokiMat);
+    pavDeck.position.y = 1.25;
+    pavilion.add(pavDeck);
+    const shojiRoom = new THREE.Mesh(new THREE.BoxGeometry(3.5, 2.15, 2.9), lanternGlowMat);
+    shojiRoom.position.y = 2.5;
+    pavilion.add(shojiRoom);
+    [-1.75, -0.58, 0.58, 1.75].forEach((x) => {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.2, 3.0), darkTimberMat);
+      p.position.set(x, 2.5, 0);
       pavilion.add(p);
     });
-    const pavRoof = new THREE.Mesh(new THREE.ConeGeometry(3.5, 1.5, 4), darkRoofMat);
-    pavRoof.position.y = 2.15;
+    const pavRoof = new THREE.Mesh(new THREE.ConeGeometry(3.8, 1.55, 4), roofTileMat);
+    pavRoof.position.y = 4.3;
     pavRoof.rotation.y = Math.PI / 4;
     pavRoof.castShadow = true;
     pavilion.add(pavRoof);
-    pavilion.position.set(14.2, 0, -11.5);
+    pavilion.position.set(16.5, -1.75, -15.5);
     this.scene.add(pavilion);
 
-    // Sakura Blossom Trees
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3e32, roughness: 0.85 });
-    const blossomMat1 = new THREE.MeshStandardMaterial({ color: 0xffb3c8, roughness: 0.6 });
-    const blossomMat2 = new THREE.MeshStandardMaterial({ color: 0xffd2e0, roughness: 0.6 });
+    // 11. REAL Botanical Japanese Sakura Trees grounded on Mossy Garden Mounds!
     [
-      [-9.8, -13.2, 1.15],
-      [9.8, -13.2, 1.15],
-      [-14.5, -2.5, 0.95],
-      [14.5, -2.5, 0.95],
-    ].forEach(([tx, tz, sc]) => {
-      const tree = new THREE.Group();
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.44, 4.3, 10), trunkMat);
-      trunk.position.y = 0.9;
-      tree.add(trunk);
-      [
-        [0, 3.6, 0, 2.2, blossomMat1],
-        [-1.35, 3.1, 0.4, 1.55, blossomMat2],
-        [1.35, 3.2, -0.3, 1.6, blossomMat2],
-        [0.2, 4.6, 0.2, 1.45, blossomMat1],
-        [-0.4, 3.0, -1.1, 1.35, blossomMat1],
-      ].forEach(([cx, cy, cz, r, m]) => {
-        const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), m);
-        puff.position.set(cx, cy, cz);
-        tree.add(puff);
-      });
-      tree.scale.setScalar(sc);
-      tree.position.set(tx, -1.0, tz);
-      this.scene.add(tree);
+      [-10.2, -16.8, 1.08, 0.3],
+      [10.2, -16.8, 1.08, -0.5],
+      [-18.8, -3.5, 1.0, 1.1],
+      [18.8, -3.5, 1.0, -1.2],
+    ].forEach(([tx, tz, sc, rotY]) => {
+      const mound = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 2.8, 0.55, 14), mossMat);
+      mound.position.set(tx, -1.5, tz);
+      mound.receiveShadow = true;
+      this.scene.add(mound);
+
+      const sakura = this._createRealisticSakuraTree(barkMat, blossomMat);
+      sakura.scale.setScalar(sc);
+      sakura.rotation.y = rotY;
+      sakura.position.set(tx, -1.3, tz);
+      this.scene.add(sakura);
     });
 
-    // Swaying Bamboo Groves
-    const bambooMat = new THREE.MeshStandardMaterial({ color: 0x4b9450, roughness: 0.45 });
-    const bambooLeafMat = new THREE.MeshStandardMaterial({ color: 0x67b863, roughness: 0.55 });
-    [[-13.5, 6.2], [13.5, 6.2], [-12.8, -6.8], [12.8, -6.8]].forEach(([gx, gz]) => {
+    // 12. REAL Segmented Bamboo Groves with Feathery Leaves grounded in the Outer Zen Garden!
+    [[-18.2, 6.8], [18.2, 6.8], [-18.5, -9.2], [18.5, -9.2]].forEach(([gx, gz]) => {
+      const patch = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.6, 0.25, 12), mossMat);
+      patch.position.set(gx, -1.66, gz);
+      this.scene.add(patch);
       for (let b = 0; b < 5; b++) {
-        const stalk = new THREE.Group();
-        const h = 4.6 + Math.random() * 2.8;
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, h, 8), bambooMat);
-        pole.position.y = h / 2;
-        stalk.add(pole);
-        const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.2, 5), bambooLeafMat);
-        tuft.position.y = h + 0.3;
-        stalk.add(tuft);
-        stalk.position.set(gx + (Math.random() - 0.5) * 2.2, -1.6, gz + (Math.random() - 0.5) * 2.2);
+        const h = 4.4 + (b % 3) * 1.15;
+        const stalk = this._createRealisticBambooStalk(bambooCulmMat, bambooNodeMat, bambooLeafMat, h);
+        stalk.position.set(
+          gx + Math.cos(b * 1.3) * 1.05,
+          -1.6,
+          gz + Math.sin(b * 1.3) * 1.05
+        );
         stalk.userData = { phase: Math.random() * Math.PI * 2 };
         this.scene.add(stalk);
         this.bambooStalks.push(stalk);
       }
     });
 
-    // Corner Stone Lanterns & Chochin Lanterns
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x9ca4ad, roughness: 0.85 });
-    const lanternRedPaper = new THREE.MeshStandardMaterial({
-      color: 0xff6e5a, emissive: 0xe04832, emissiveIntensity: 0.78, roughness: 0.35,
-    });
-    const lanternCreamPaper = new THREE.MeshStandardMaterial({
-      color: 0xffe8ba, emissive: 0xf4a23a, emissiveIntensity: 0.85, roughness: 0.35,
-    });
-    const cornerDist = BOARD_HALF + 2.2;
-    [
-      [-cornerDist, -cornerDist, true],
-      [cornerDist, -cornerDist, false],
-      [-cornerDist, cornerDist, false],
-      [cornerDist, cornerDist, true],
-    ].forEach(([lx, lz, isRed], idx) => {
-      const group = new THREE.Group();
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 3.8, 10), darkRoofMat);
-      post.position.y = 0.55;
-      group.add(post);
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.1, 0.1), darkRoofMat);
-      arm.position.set(lx > 0 ? -0.34 : 0.34, 2.42, 0);
-      group.add(arm);
-      const lantern = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.32, 0.46, 8, 14),
-        isRed ? lanternRedPaper : lanternCreamPaper
-      );
-      lantern.position.set(lx > 0 ? -0.62 : 0.62, 1.85, 0);
-      group.add(lantern);
-      const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.1, 12), darkRoofMat);
-      capTop.position.set(lx > 0 ? -0.62 : 0.62, 2.34, 0);
-      group.add(capTop);
-      const capBot = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.09, 12), darkRoofMat);
-      capBot.position.set(lx > 0 ? -0.62 : 0.62, 1.36, 0);
-      group.add(capBot);
+    // 13. Distant Sunlit Mount Fuji + Layered Horizon Ridges
+    const sunDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(6.2, 36),
+      new THREE.MeshBasicMaterial({ color: 0xfff5dc, fog: false })
+    );
+    sunDisc.position.set(-10, 15, -48);
+    this.scene.add(sunDisc);
 
-      const toroBase = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 0.9, 6), stoneMat);
-      toroBase.position.set(lx > 0 ? 0.6 : -0.6, -1.15, 0);
-      group.add(toroBase);
-      const toroBox = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 0.36), lanternCreamPaper);
-      toroBox.position.set(lx > 0 ? 0.6 : -0.6, -0.55, 0);
-      group.add(toroBox);
-      const toroCap = new THREE.Mesh(new THREE.ConeGeometry(0.44, 0.32, 6), stoneMat);
-      toroCap.position.set(lx > 0 ? 0.6 : -0.6, -0.22, 0);
-      group.add(toroCap);
+    const fujiGroup = new THREE.Group();
+    const fujiBody = new THREE.Mesh(
+      new THREE.ConeGeometry(18, 14.5, 36),
+      new THREE.MeshStandardMaterial({ color: 0x56749e, roughness: 0.9 })
+    );
+    fujiBody.position.y = 5.4;
+    fujiGroup.add(fujiBody);
+    const fujiSnow = new THREE.Mesh(
+      new THREE.ConeGeometry(6.0, 4.9, 36),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 })
+    );
+    fujiSnow.position.y = 10.35;
+    fujiGroup.add(fujiSnow);
+    fujiGroup.position.set(5.5, -1.8, -36);
+    this.scene.add(fujiGroup);
 
-      if (idx === 0 || idx === 3) {
-        const pt = new THREE.PointLight(0xffb85e, 2.6, 15, 1.5);
-        pt.position.set(lx > 0 ? -0.62 : 0.62, 1.85, 0);
-        group.add(pt);
-        this.lanternLights.push(pt);
-      }
-      group.position.set(lx, -0.45, lz);
-      this.scene.add(group);
-    });
-
-    // Swimming Koi Fish
+    // 14. Swimming Koi Fish confined cleanly to the Pond Channel (radius 13.0..14.8)!
     const koiColors = [0xf25c2a, 0xff9838, 0xffffff, 0xf2c14e, 0xe84838];
     for (let k = 0; k < 10; k++) {
       const koi = new THREE.Group();
-      const kMat = new THREE.MeshStandardMaterial({ color: koiColors[k % koiColors.length], roughness: 0.3 });
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.45, 6, 10), kMat);
+      const kMat = new THREE.MeshStandardMaterial({ color: koiColors[k % koiColors.length], roughness: 0.25 });
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.42, 6, 10), kMat);
       body.rotation.x = Math.PI / 2;
       koi.add(body);
       const tailPivot = new THREE.Group();
-      tailPivot.position.z = -0.34;
-      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.32, 4), kMat);
+      tailPivot.position.z = -0.32;
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.3, 4), kMat);
       tail.rotation.x = Math.PI / 2;
-      tail.scale.set(0.35, 1, 1);
+      tail.scale.set(0.32, 1, 1);
       tailPivot.add(tail);
       koi.add(tailPivot);
 
-      const radius = 11.2 + (k % 4) * 1.45;
+      const radius = 13.2 + (k % 3) * 0.65;
       const angle = (k / 10) * Math.PI * 2;
-      koi.position.set(Math.cos(angle) * radius, -1.52, Math.sin(angle) * radius);
+      koi.position.set(Math.cos(angle) * radius, -1.56, Math.sin(angle) * radius);
       koi.userData = {
         radius, angle,
-        speed: (0.14 + (k % 3) * 0.05) * (k % 2 === 0 ? 1 : -1),
+        speed: (0.12 + (k % 3) * 0.04) * (k % 2 === 0 ? 1 : -1),
         tailPivot, phase: Math.random() * Math.PI * 2,
       };
       this.scene.add(koi);
       this.koiFish.push(koi);
     }
 
-    // Lotus Pads & Pink Lotus Flowers
-    const padMat = new THREE.MeshStandardMaterial({ color: 0x3f8f54, roughness: 0.6 });
-    const lotusMat = new THREE.MeshStandardMaterial({ color: 0xffa6c1, roughness: 0.45 });
+    // Water Lilies floating gently inside the pond channel
+    const padMat = new THREE.MeshStandardMaterial({ color: 0x3b8a4e, roughness: 0.6 });
+    const lotusMat = new THREE.MeshStandardMaterial({ color: 0xffadc6, roughness: 0.45 });
     [
-      [-11.2, 2.2], [-10.6, 3.1], [11.4, 2.6], [10.8, -5.2],
-      [-5.2, 11.5], [5.8, 11.4], [-6.4, -11.6], [6.2, -11.4],
+      [-13.5, 2.2], [-12.9, 3.2], [13.6, 2.4], [13.2, -5.0],
+      [-5.4, 13.5], [5.8, 13.4], [-6.8, -13.2], [6.8, -13.2],
     ].forEach(([px, pz], idx) => {
-      const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.05, 14), padMat);
-      pad.position.set(px, -1.61, pz);
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.04, 14), padMat);
+      pad.position.set(px, -1.62, pz);
       this.scene.add(pad);
       if (idx % 2 === 0) {
-        const flower = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), lotusMat);
-        flower.position.set(px, -1.46, pz);
+        const flower = new THREE.Mesh(new THREE.DodecahedronGeometry(0.2, 0), lotusMat);
+        flower.position.set(px, -1.49, pz);
         this.scene.add(flower);
       }
     });
 
-    // Drifting Sakura Petals
-    const petalGeo = new THREE.CircleGeometry(0.17, 5);
+    // 15. Drifting Sakura Petals across the Courtyard
+    const petalGeo = new THREE.CircleGeometry(0.15, 5);
     petalGeo.scale(1.3, 0.72, 1);
     const petalMat = new THREE.MeshBasicMaterial({
-      color: 0xffaec4, transparent: true, opacity: 0.88, side: THREE.DoubleSide,
+      color: 0xffb7cc, transparent: true, opacity: 0.85, side: THREE.DoubleSide,
     });
-    for (let i = 0; i < 140; i++) {
+    for (let i = 0; i < 120; i++) {
       const p = new THREE.Mesh(petalGeo, petalMat);
-      p.position.set((Math.random() - 0.5) * 36, 1 + Math.random() * 14, (Math.random() - 0.5) * 34);
+      p.position.set((Math.random() - 0.5) * 38, 1 + Math.random() * 14, (Math.random() - 0.5) * 36);
       p.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
       p.userData = {
-        vx: 0.32 + Math.random() * 0.36,
-        vy: -(0.22 + Math.random() * 0.25),
-        vz: (Math.random() - 0.5) * 0.22,
-        rotSpeed: 0.65 + Math.random() * 1.15,
+        vx: 0.3 + Math.random() * 0.35,
+        vy: -(0.2 + Math.random() * 0.24),
+        vz: (Math.random() - 0.5) * 0.2,
+        rotSpeed: 0.65 + Math.random() * 1.1,
         swayOffset: Math.random() * Math.PI * 2,
       };
       this.scene.add(p);
@@ -512,90 +799,100 @@ export class SceneManager {
     }
   }
 
-  _buildWorldBoard() {
-    // Rich Wood-Grain Rosewood/Hinoki Board Platform
+  // ==================== ZERO-FLICKER LUXURY WORLD BOARD ====================
+
+  _buildZeroFlickerBoard() {
+    // 1. Solid Rosewood Table Body: spans y = [-0.80 .. 0.00]
     const woodTex = createWoodFrameTexture();
     const baseFrame = new THREE.Mesh(
-      new THREE.BoxGeometry(BOARD_SPAN + 1.5, 0.76, BOARD_SPAN + 1.5),
-      new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.4, metalness: 0.08 })
+      new THREE.BoxGeometry(BOARD_SPAN + 1.4, 0.8, BOARD_SPAN + 1.4),
+      new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.38, metalness: 0.08 })
     );
     baseFrame.position.y = -0.4;
     baseFrame.receiveShadow = true;
     baseFrame.castShadow = true;
     this.scene.add(baseFrame);
 
-    // Gleaming Brass Outer Rim + 4 Corner Ornaments!
+    // 2. Outer Brass Molding — 4 SEPARATE EDGE RAILS (NEVER cuts through the board interior!)
     const brassMat = new THREE.MeshStandardMaterial({
       color: 0xf0be54,
-      emissive: 0x8f6212,
-      emissiveIntensity: 0.22,
+      emissive: 0x7a510c,
+      emissiveIntensity: 0.18,
       roughness: 0.24,
-      metalness: 0.72,
+      metalness: 0.78,
     });
-    const trim = new THREE.Mesh(
-      new THREE.BoxGeometry(BOARD_SPAN + 1.6, 0.12, BOARD_SPAN + 1.6),
-      brassMat
-    );
-    trim.position.y = -0.04;
-    this.scene.add(trim);
+    const outerSpan = BOARD_SPAN + 1.56;
+    const outerEdge = outerSpan / 2;
+    [
+      [0, outerEdge, outerSpan + 0.14, 0.16],
+      [0, -outerEdge, outerSpan + 0.14, 0.16],
+      [outerEdge, 0, 0.16, outerSpan + 0.14],
+      [-outerEdge, 0, 0.16, outerSpan + 0.14],
+    ].forEach(([bx, bz, bw, bd]) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.22, bd), brassMat);
+      rail.position.set(bx, -0.02, bz); // Top at y = +0.09, completely outside tiles & center!
+      this.scene.add(rail);
+    });
 
-    const cPos = BOARD_HALF + 0.66;
+    // 4 Corner Brass Studs
+    const cPos = outerEdge;
     [[-cPos, -cPos], [cPos, -cPos], [-cPos, cPos], [cPos, cPos]].forEach(([cx, cz]) => {
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.22, 8), brassMat);
-      cap.position.set(cx, 0.05, cz);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.26, 8), brassMat);
+      cap.position.set(cx, 0.04, cz);
       cap.castShadow = true;
       this.scene.add(cap);
     });
 
-    // Deep-Ocean & Gold World Atlas Center Plate
-    const centerSpan = (GRID_N - 2) * TILE_SIZE - 0.06;
+    // 3. Center World Atlas Plate — CLEANLY separated at y = [0.005 .. 0.045] (ZERO coplanar geometry!)
+    const centerSpan = (GRID_N - 2) * TILE_SIZE - 0.12;
     const centerTex = createCenterBoardTexture();
     const centerMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(centerSpan, 0.14, centerSpan),
+      new THREE.BoxGeometry(centerSpan, 0.04, centerSpan),
       [
-        new THREE.MeshStandardMaterial({ color: 0x122947 }),
-        new THREE.MeshStandardMaterial({ color: 0x122947 }),
-        new THREE.MeshStandardMaterial({ map: centerTex, roughness: 0.38, metalness: 0.08 }),
-        new THREE.MeshStandardMaterial({ color: 0x122947 }),
-        new THREE.MeshStandardMaterial({ color: 0x122947 }),
-        new THREE.MeshStandardMaterial({ color: 0x122947 }),
+        new THREE.MeshStandardMaterial({ color: 0x102540 }),
+        new THREE.MeshStandardMaterial({ color: 0x102540 }),
+        new THREE.MeshStandardMaterial({ map: centerTex, roughness: 0.42, metalness: 0.06 }),
+        new THREE.MeshStandardMaterial({ color: 0x102540 }),
+        new THREE.MeshStandardMaterial({ color: 0x102540 }),
+        new THREE.MeshStandardMaterial({ color: 0x102540 }),
       ]
     );
-    centerMesh.position.y = -0.05;
+    centerMesh.position.y = 0.025; // Top surface strictly at y = +0.045!
     centerMesh.receiveShadow = true;
     this.scene.add(centerMesh);
 
-    // Warm Emissive Golden Rim Strip framing the Inner Atlas!
-    const innerEdge = centerSpan / 2 + 0.02;
+    // 4. Inner Emissive Gold Seam Frame (4 narrow strips along seam, y = [0.005 .. 0.095])
+    const innerEdge = centerSpan / 2 + 0.035;
     const glowStripMat = new THREE.MeshStandardMaterial({
       color: 0xffd770,
-      emissive: 0xffb536,
-      emissiveIntensity: 0.85,
-      roughness: 0.2,
+      emissive: 0xe69f22,
+      emissiveIntensity: 0.65,
+      roughness: 0.22,
+      metalness: 0.55,
     });
     [
-      [0, innerEdge, centerSpan + 0.12, 0.1],
-      [0, -innerEdge, centerSpan + 0.12, 0.1],
-      [innerEdge, 0, 0.1, centerSpan + 0.12],
-      [-innerEdge, 0, 0.1, centerSpan + 0.12],
+      [0, innerEdge, centerSpan + 0.14, 0.07],
+      [0, -innerEdge, centerSpan + 0.14, 0.07],
+      [innerEdge, 0, 0.07, centerSpan + 0.14],
+      [-innerEdge, 0, 0.07, centerSpan + 0.14],
     ].forEach(([gx, gz, gw, gd]) => {
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(gw, 0.08, gd), glowStripMat);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(gw, 0.09, gd), glowStripMat);
       strip.position.set(gx, 0.05, gz);
       this.scene.add(strip);
     });
 
-    // 28 Individual World Capital Tiles
+    // 5. 28 Individual World Capital Tiles: spans y = [0.00 .. +0.10] (TILE_TOP_Y = 0.10!)
     const sideMat = new THREE.MeshStandardMaterial({ color: 0xe6dcc7, roughness: 0.5 });
     BOARD_TILES.forEach((tile) => {
       const { x, z, rotY } = tileIndexToWorld(tile.index);
       const topTex = createTileTexture(tile);
-      const topMat = new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.38 });
+      const topMat = new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.36 });
 
-      const tileGeo = new THREE.BoxGeometry(TILE_SIZE - 0.08, 0.16, TILE_SIZE - 0.08);
+      const tileGeo = new THREE.BoxGeometry(TILE_SIZE - 0.06, TILE_TOP_Y, TILE_SIZE - 0.06);
       const tileMesh = new THREE.Mesh(tileGeo, [
         sideMat, sideMat, topMat, sideMat, sideMat, sideMat,
       ]);
-      tileMesh.position.set(x, -0.02, z);
+      tileMesh.position.set(x, TILE_TOP_Y / 2, z);
       tileMesh.rotation.y = rotY;
       tileMesh.receiveShadow = true;
       tileMesh.castShadow = true;
@@ -605,7 +902,7 @@ export class SceneManager {
       this.tileMeshes.push(tileMesh);
 
       const extraGroup = new THREE.Group();
-      extraGroup.position.set(x, 0.06, z);
+      extraGroup.position.set(x, TILE_TOP_Y, z);
       extraGroup.rotation.y = rotY;
       this.scene.add(extraGroup);
 
@@ -619,24 +916,24 @@ export class SceneManager {
       extraGroup.add(this.tileExtras.get(tile.index).buildings);
     });
 
-    // Glowing Active Tile Highlight Border (moves to active player's current tile!)
+    // 6. Active Tile Glowing Border strictly above tiles (y = TILE_TOP_Y + 0.03)
     const hlMat = new THREE.MeshBasicMaterial({
       color: 0xffc847,
       transparent: true,
       opacity: 0.9,
-      side: THREE.DoubleSide,
+      depthWrite: false,
     });
     const hlGroup = new THREE.Group();
-    const s = TILE_SIZE - 0.04;
-    const t = 0.09;
+    const s = TILE_SIZE - 0.02;
+    const thick = 0.09;
     [
-      [0, s / 2, s, t],
-      [0, -s / 2, s, t],
-      [s / 2, 0, t, s],
-      [-s / 2, 0, t, s],
+      [0, s / 2, s, thick],
+      [0, -s / 2, s, thick],
+      [s / 2, 0, thick, s],
+      [-s / 2, 0, thick, s],
     ].forEach(([hx, hz, hw, hd]) => {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(hw, 0.06, hd), hlMat);
-      bar.position.set(hx, 0.08, hz);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(hw, 0.05, hd), hlMat);
+      bar.position.set(hx, 0.03, hz);
       hlGroup.add(bar);
     });
     hlGroup.position.set(0, -10, 0);
@@ -645,69 +942,64 @@ export class SceneManager {
     this.activeTileGlow = hlGroup;
   }
 
-  /**
-   * Builds the Showstopping 3D Centerpiece & 4 Corner Miniatures so the board NEVER looks plain!
-   */
   _buildCenterpieceAndCorners() {
     const goldMat = new THREE.MeshStandardMaterial({
       color: 0xf4c44e,
-      emissive: 0x8f6012,
-      emissiveIntensity: 0.25,
-      roughness: 0.22,
-      metalness: 0.75,
+      emissive: 0x7a500c,
+      emissiveIntensity: 0.2,
+      roughness: 0.2,
+      metalness: 0.8,
     });
 
-    // 1. Circular Gold-Trimmed Luxury Dice Arena right in the Center!
+    // 1. Circular Gold-Rimmed Dice Arena strictly above Atlas (y = [0.055 .. 0.145])
     const arenaGroup = new THREE.Group();
     const arenaPad = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.15, 2.3, 0.14, 40),
-      new THREE.MeshStandardMaterial({ color: 0x0f2038, roughness: 0.65 })
+      new THREE.CylinderGeometry(2.15, 2.28, 0.09, 44),
+      new THREE.MeshStandardMaterial({ color: 0x10223b, roughness: 0.65 })
     );
-    arenaPad.position.y = 0.06;
+    arenaPad.position.y = 0.10; // Bottom at 0.055 (> 0.045), Top at 0.145!
     arenaPad.receiveShadow = true;
     arenaGroup.add(arenaPad);
 
     const arenaRing = new THREE.Mesh(
-      new THREE.TorusGeometry(2.22, 0.11, 14, 48),
+      new THREE.TorusGeometry(2.22, 0.105, 16, 48),
       new THREE.MeshStandardMaterial({
         color: 0xffd260,
-        emissive: 0xe69f24,
-        emissiveIntensity: 0.55,
+        emissive: 0xd9921c,
+        emissiveIntensity: 0.45,
         roughness: 0.2,
-        metalness: 0.7,
+        metalness: 0.78,
       })
     );
     arenaRing.rotation.x = Math.PI / 2;
-    arenaRing.position.y = 0.13;
+    arenaRing.position.y = 0.145;
     arenaGroup.add(arenaRing);
     this.diceArenaRing = arenaRing;
     this.scene.add(arenaGroup);
 
-    // 2. 3D Spinning Golden-Ocean World Globe + Orbiting Mini Airplane (Top-Center above Logo!)
+    // 2. 3D Spinning Golden-Ocean Globe + Orbiting Airplane (mounted cleanly at y = 0.05)
     const globeStand = new THREE.Group();
     globeStand.position.set(0, 0.05, -4.65);
 
-    const pedBase = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.82, 0.2, 24), goldMat);
-    pedBase.position.y = 0.1;
+    const pedBase = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.82, 0.18, 24), goldMat);
+    pedBase.position.y = 0.09;
     globeStand.add(pedBase);
 
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 0.55, 12), goldMat);
     stem.position.y = 0.42;
     globeStand.add(stem);
 
-    // Meridian arc ring
     const meridian = new THREE.Mesh(new THREE.TorusGeometry(1.06, 0.055, 10, 32), goldMat);
     meridian.position.y = 1.55;
     meridian.rotation.z = 0.35;
     globeStand.add(meridian);
 
-    // Spinning Globe Sphere
     const globe = new THREE.Mesh(
-      new THREE.SphereGeometry(0.92, 28, 22),
+      new THREE.SphereGeometry(0.92, 32, 24),
       new THREE.MeshStandardMaterial({
         map: createGlobeTexture(),
-        roughness: 0.28,
-        metalness: 0.18,
+        roughness: 0.26,
+        metalness: 0.2,
       })
     );
     globe.position.y = 1.55;
@@ -715,7 +1007,6 @@ export class SceneManager {
     globeStand.add(globe);
     this.globeMesh = globe;
 
-    // Orbiting Mini Golden Airplane & Star Ring around the Globe!
     const orbitGroup = new THREE.Group();
     orbitGroup.position.y = 1.55;
     const plane = new THREE.Group();
@@ -729,31 +1020,25 @@ export class SceneManager {
     orbitGroup.add(plane);
     globeStand.add(orbitGroup);
     this.globeOrbitGroup = orbitGroup;
-
     this.scene.add(globeStand);
 
-    // 3. Illustrated 3D Card Stacks (KESEMPATAN & KARTU TAKDIR — NO MORE PLAIN BOXES!)
+    // 3. Illustrated 3D Card Stacks sitting cleanly above Atlas (y = 0.055+)
     const makeIllustratedDeck = (cx, cz, kind, rotY) => {
       const topTex = createCardDeckTexture(kind);
       const edgeMat = new THREE.MeshStandardMaterial({ color: 0xfbf5e6, roughness: 0.5 });
-      const topMat = new THREE.MeshStandardMaterial({
-        map: topTex,
-        roughness: 0.28,
-        metalness: 0.08,
-      });
+      const topMat = new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.28, metalness: 0.06 });
 
       const stackGroup = new THREE.Group();
-      stackGroup.position.set(cx, 0.05, cz);
+      stackGroup.position.set(cx, 0.06, cz);
       stackGroup.rotation.y = rotY;
 
-      // 3 stacked layered cards for authentic tabletop depth
       for (let layer = 0; layer < 3; layer++) {
         const isTop = layer === 2;
         const card = new THREE.Mesh(
-          new THREE.BoxGeometry(2.55, 0.1, 1.58),
+          new THREE.BoxGeometry(2.55, 0.09, 1.58),
           [edgeMat, edgeMat, isTop ? topMat : edgeMat, edgeMat, edgeMat, edgeMat]
         );
-        card.position.set((layer - 1) * 0.03, 0.05 + layer * 0.1, (layer - 1) * 0.02);
+        card.position.set((layer - 1) * 0.03, 0.045 + layer * 0.095, (layer - 1) * 0.02);
         card.rotation.y = (layer - 1) * 0.025;
         card.castShadow = true;
         card.receiveShadow = true;
@@ -767,12 +1052,11 @@ export class SceneManager {
     makeIllustratedDeck(-2.78, 3.28, 'kesempatan', 0.11);
     makeIllustratedDeck(2.78, 3.28, 'takdir', -0.11);
 
-    // 4. Corner 3D Miniatures (START Arch, Penjara Bars, Parkir Bebas Gold Coins, Stop Sign)
-    // START (Tile 0): Glowing Emerald & Gold Mini Arch on outer corner
+    // 4. Corner 3D Miniatures cleanly resting at TILE_TOP_Y (0.10)
     const startW = tileIndexToWorld(0);
     const startArch = new THREE.Group();
     const emMat = new THREE.MeshStandardMaterial({
-      color: 0x35b374, emissive: 0x1b7a4a, emissiveIntensity: 0.45, roughness: 0.3,
+      color: 0x35b374, emissive: 0x1b7a4a, emissiveIntensity: 0.4, roughness: 0.3,
     });
     [-0.65, 0.65].forEach((ox) => {
       const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.05, 8), goldMat);
@@ -782,13 +1066,12 @@ export class SceneManager {
     const topBar = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.18, 0.16), emMat);
     topBar.position.set(0, 1.04, 0.78);
     startArch.add(topBar);
-    startArch.position.set(startW.x, 0.06, startW.z);
+    startArch.position.set(startW.x, TILE_TOP_Y, startW.z);
     this.scene.add(startArch);
 
-    // PENJARA (Tile 7): Mini 3D Iron Jail Cage at outer corner
     const jailW = tileIndexToWorld(7);
     const jailMini = new THREE.Group();
-    const ironMat = new THREE.MeshStandardMaterial({ color: 0x384354, roughness: 0.4, metalness: 0.65 });
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x384354, roughness: 0.35, metalness: 0.75 });
     for (let i = 0; i < 4; i++) {
       const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.82, 8), ironMat);
       bar.position.set(-0.74 + i * 0.18, 0.42, 0.76);
@@ -797,17 +1080,15 @@ export class SceneManager {
     const barCap = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.09, 0.12), ironMat);
     barCap.position.set(-0.47, 0.84, 0.76);
     jailMini.add(barCap);
-    jailMini.position.set(jailW.x, 0.06, jailW.z);
+    jailMini.position.set(jailW.x, TILE_TOP_Y, jailW.z);
     this.scene.add(jailMini);
 
-    // PARKIR BEBAS (Tile 14): Dynamic Gold Coin Treasure Pile!
     const freeW = tileIndexToWorld(14);
     this.freeParkingCoinsGroup = new THREE.Group();
-    this.freeParkingCoinsGroup.position.set(freeW.x - 0.55, 0.06, freeW.z - 0.55);
+    this.freeParkingCoinsGroup.position.set(freeW.x - 0.55, TILE_TOP_Y, freeW.z - 0.55);
     this.scene.add(this.freeParkingCoinsGroup);
     this.syncFreeParkingPot(0);
 
-    // MASUK PENJARA (Tile 21): Red-Gold Warning Beacon Post at outer corner
     const goJailW = tileIndexToWorld(21);
     const stopPost = new THREE.Group();
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.85, 8), ironMat);
@@ -816,12 +1097,12 @@ export class SceneManager {
     const beacon = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.18, 0),
       new THREE.MeshStandardMaterial({
-        color: 0xff4b3a, emissive: 0xe02818, emissiveIntensity: 0.7, roughness: 0.25,
+        color: 0xff4b3a, emissive: 0xe02818, emissiveIntensity: 0.65, roughness: 0.25,
       })
     );
     beacon.position.set(0.7, 0.94, -0.7);
     stopPost.add(beacon);
-    stopPost.position.set(goJailW.x, 0.06, goJailW.z);
+    stopPost.position.set(goJailW.x, TILE_TOP_Y, goJailW.z);
     this.scene.add(stopPost);
   }
 
@@ -829,7 +1110,7 @@ export class SceneManager {
     const mats = createDiceMaterials();
     for (let i = 0; i < 2; i++) {
       const die = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.92, 0.92), mats);
-      die.position.set(i === 0 ? -0.76 : 0.76, 0.58, 0.08);
+      die.position.set(i === 0 ? -0.76 : 0.76, 0.605, 0.08);
       die.castShadow = true;
       die.receiveShadow = true;
       this.scene.add(die);
@@ -839,21 +1120,13 @@ export class SceneManager {
 
   // ==================== PUBLIC VISUAL FX & SYNC API ====================
 
-  /**
-   * Updates the 3D Gold Coin Treasure Stack on Free Parking (Tile 14) based on current pot!
-   */
   syncFreeParkingPot(amount = 0) {
     if (!this.freeParkingCoinsGroup) return;
     while (this.freeParkingCoinsGroup.children.length > 0) {
       this.freeParkingCoinsGroup.remove(this.freeParkingCoinsGroup.children[0]);
     }
-
     const coinMat = new THREE.MeshStandardMaterial({
-      color: 0xffc83d,
-      emissive: 0x99650b,
-      emissiveIntensity: 0.28,
-      roughness: 0.2,
-      metalness: 0.8,
+      color: 0xffc83d, emissive: 0x8f5d0a, emissiveIntensity: 0.22, roughness: 0.2, metalness: 0.82,
     });
     const stacks = amount <= 0 ? 1 : Math.min(3, 1 + Math.floor(amount / 120));
     const coinsPerStack = amount <= 0 ? 2 : Math.min(9, 3 + Math.floor(amount / 50));
@@ -870,51 +1143,52 @@ export class SceneManager {
     }
   }
 
-  /**
-   * Lifts and pulses the 3D Chance / Takdir card deck when a card is drawn!
-   */
   pulseCardDeck(deckKind = 'kesempatan') {
     this.deckPulse[deckKind === 'takdir' ? 'takdir' : 'kesempatan'] = 1.0;
   }
 
-  /**
-   * Spawns a dazzling 3D burst of spinning gold coins & sparkling stars above a tile!
-   */
   spawnCelebrationBurst(tileIndex, colorHex = '#FFC83D') {
     const { x, z } = tileIndexToWorld(tileIndex);
+    this._spawnParticlesAt(x, z, colorHex, 18);
+  }
+
+  _spawnParticlesAt(x, z, colorHex = '#FFC83D', count = 14) {
     const goldMat = new THREE.MeshStandardMaterial({
-      color: 0xffd24c,
-      emissive: 0xd98e12,
-      emissiveIntensity: 0.55,
-      roughness: 0.2,
-      metalness: 0.75,
+      color: 0xffd24c, emissive: 0xd98e12, emissiveIntensity: 0.5, roughness: 0.2, metalness: 0.78,
     });
     const accentMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(colorHex),
-      emissive: new THREE.Color(colorHex),
-      emissiveIntensity: 0.45,
-      roughness: 0.25,
+      color: new THREE.Color(colorHex), emissive: new THREE.Color(colorHex), emissiveIntensity: 0.4, roughness: 0.25,
     });
 
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < count; i++) {
       const isCoin = i % 2 === 0;
       const geo = isCoin
-        ? new THREE.CylinderGeometry(0.14, 0.14, 0.04, 12)
-        : new THREE.OctahedronGeometry(0.13, 0);
+        ? new THREE.CylinderGeometry(0.13, 0.13, 0.04, 12)
+        : new THREE.OctahedronGeometry(0.12, 0);
       const mesh = new THREE.Mesh(geo, isCoin ? goldMat : accentMat);
-      mesh.position.set(x, 0.45, z);
-      const angle = (i / 18) * Math.PI * 2 + Math.random() * 0.3;
-      const speed = 1.8 + Math.random() * 2.2;
+      mesh.position.set(x, 0.55, z);
+      const angle = (i / count) * Math.PI * 2 + Math.random() * 0.3;
+      const speed = 1.5 + Math.random() * 2.0;
       this.scene.add(mesh);
       this.burstParticles.push({
         mesh,
         vx: Math.cos(angle) * speed,
-        vy: 4.5 + Math.random() * 2.6,
+        vy: 4.2 + Math.random() * 2.4,
         vz: Math.sin(angle) * speed,
         age: 0,
-        maxAge: 0.95 + Math.random() * 0.35,
+        maxAge: 0.85 + Math.random() * 0.3,
       });
     }
+  }
+
+  /**
+   * Triggers a pawn's bespoke living animal reaction + joyful sparkle burst!
+   */
+  triggerPawnReaction(playerId, colorHex = '#FF9EB8') {
+    const pawn = this.pawns.get(playerId);
+    if (!pawn) return;
+    startAnimalReaction(pawn);
+    this._spawnParticlesAt(pawn.position.x, pawn.position.z, colorHex, 10);
   }
 
   syncPlayers(players) {
@@ -931,7 +1205,7 @@ export class SceneManager {
     players.forEach((p) => {
       let pawn = this.pawns.get(p.id);
       if (!pawn) {
-        pawn = createAnimalPawn(p.animal, p.color);
+        pawn = createAnimalPawn(p.animal, p.color, p.id);
         this.scene.add(pawn);
         this.pawns.set(p.id, pawn);
         this.pawnPositions.set(p.id, p.position);
@@ -971,7 +1245,7 @@ export class SceneManager {
         const wx = x + ox * cos + oz * sin;
         const wz = z - ox * sin + oz * cos;
 
-        pawn.position.set(wx, 0.06, wz);
+        pawn.position.set(wx, TILE_TOP_Y, wz);
         pawn.rotation.y = rotY + Math.PI;
       });
     }
@@ -988,7 +1262,7 @@ export class SceneManager {
     if (playerId && this.pawnPositions.has(playerId)) {
       const idx = this.pawnPositions.get(playerId);
       const { x, z } = tileIndexToWorld(idx);
-      this.activeTileGlowTarget.set(x, 0.04, z);
+      this.activeTileGlowTarget.set(x, TILE_TOP_Y, z);
       if (this.activeTileGlow) {
         this.activeTileGlow.userData.mat.color.set(playerColor);
       }
@@ -1026,15 +1300,12 @@ export class SceneManager {
       const ownerColor = new THREE.Color(colorByPlayer.get(ownerId) || '#D94436');
 
       const bar = new THREE.Mesh(
-        new THREE.BoxGeometry(TILE_SIZE - 0.16, 0.09, 0.16),
+        new THREE.BoxGeometry(TILE_SIZE - 0.16, 0.08, 0.16),
         new THREE.MeshStandardMaterial({
-          color: ownerColor,
-          emissive: ownerColor,
-          emissiveIntensity: 0.45,
-          roughness: 0.25,
+          color: ownerColor, emissive: ownerColor, emissiveIntensity: 0.4, roughness: 0.25,
         })
       );
-      bar.position.set(0, 0.045, TILE_SIZE / 2 - 0.14);
+      bar.position.set(0, 0.04, TILE_SIZE / 2 - 0.14);
       extra.group.add(bar);
       extra.ownerBar = bar;
 
@@ -1092,7 +1363,7 @@ export class SceneManager {
     const crown = new THREE.Mesh(
       new THREE.BoxGeometry(0.66, 0.11, 0.44),
       new THREE.MeshStandardMaterial({
-        color: 0xffc642, emissive: 0xb8740e, emissiveIntensity: 0.35, roughness: 0.2, metalness: 0.6,
+        color: 0xffc642, emissive: 0xb8740e, emissiveIntensity: 0.3, roughness: 0.2, metalness: 0.65,
       })
     );
     crown.position.y = 0.66;
@@ -1114,12 +1385,12 @@ export class SceneManager {
       const startTime = performance.now();
       const targets = [getDiceTargetEuler(d1), getDiceTargetEuler(d2)];
       const startPositions = [
-        new THREE.Vector3(-0.85, 0.58, 0.15),
-        new THREE.Vector3(0.85, 0.58, 0.15),
+        new THREE.Vector3(-0.85, 0.605, 0.15),
+        new THREE.Vector3(0.85, 0.605, 0.15),
       ];
       const endPositions = [
-        new THREE.Vector3(-0.78 + (Math.random() - 0.5) * 0.28, 0.58, (Math.random() - 0.5) * 0.35),
-        new THREE.Vector3(0.78 + (Math.random() - 0.5) * 0.28, 0.58, (Math.random() - 0.5) * 0.35),
+        new THREE.Vector3(-0.78 + (Math.random() - 0.5) * 0.28, 0.605, (Math.random() - 0.5) * 0.35),
+        new THREE.Vector3(0.78 + (Math.random() - 0.5) * 0.28, 0.605, (Math.random() - 0.5) * 0.35),
       ];
       const spinTurns = [
         { x: Math.PI * 6, y: Math.PI * 4, z: Math.PI * 4 },
@@ -1141,7 +1412,7 @@ export class SceneManager {
 
         this.diceMeshes.forEach((die, idx) => {
           die.position.lerpVectors(startPositions[idx], endPositions[idx], easeOut);
-          die.position.y = 0.58 + bounceY;
+          die.position.y = 0.605 + bounceY;
 
           const remaining = 1 - easeOut;
           die.rotation.set(
@@ -1171,6 +1442,7 @@ export class SceneManager {
     if (!pawn || !pathIndices.length) return;
 
     pawn.userData.isMoving = true;
+    pawn.userData.reaction = null;
     const gait = pawn.userData.parts?.gait || 'quadruped';
     const isLeaper = gait === 'hopper' || gait === 'frog';
     const arcHeight = isLeaper ? 1.25 : 0.42;
@@ -1179,7 +1451,7 @@ export class SceneManager {
       const nextTile = pathIndices[s];
       const dest = tileIndexToWorld(nextTile);
       const startPos = pawn.position.clone();
-      const endPos = new THREE.Vector3(dest.x, 0.06, dest.z);
+      const endPos = new THREE.Vector3(dest.x, TILE_TOP_Y, dest.z);
 
       const dx = endPos.x - startPos.x;
       const dz = endPos.z - startPos.z;
@@ -1187,7 +1459,7 @@ export class SceneManager {
         pawn.rotation.y = Math.atan2(dx, dz);
       }
 
-      this.activeTileGlowTarget.set(dest.x, 0.04, dest.z);
+      this.activeTileGlowTarget.set(dest.x, TILE_TOP_Y, dest.z);
       if (this.cameraMode === 'follow') {
         this.cameraGoalTarget.set(endPos.x * 0.55, 0, endPos.z * 0.55);
       }
@@ -1215,10 +1487,10 @@ export class SceneManager {
         pawn.position.lerpVectors(startPos, endPos, t);
 
         if (isLeaper) {
-          pawn.position.y = 0.06 + Math.sin(t * Math.PI) * arcHeight;
+          pawn.position.y = TILE_TOP_Y + Math.sin(t * Math.PI) * arcHeight;
           fig.rotation.x = -Math.cos(t * Math.PI) * 0.28;
         } else {
-          pawn.position.y = 0.06 + Math.abs(Math.sin(t * Math.PI * 2)) * arcHeight;
+          pawn.position.y = TILE_TOP_Y + Math.abs(Math.sin(t * Math.PI * 2)) * arcHeight;
           fig.rotation.x = 0.08;
         }
 
@@ -1243,10 +1515,11 @@ export class SceneManager {
         transparent: true,
         opacity: 0.85,
         side: THREE.DoubleSide,
+        depthWrite: false,
       })
     );
     ring.rotation.x = -Math.PI / 2;
-    ring.position.set(x, 0.09, z);
+    ring.position.set(x, TILE_TOP_Y + 0.035, z);
     this.scene.add(ring);
     this.ripples.push({ mesh: ring, age: 0, maxAge: 0.45 });
   }
@@ -1257,10 +1530,10 @@ export class SceneManager {
     this.cameraMode = order[nextIdx];
 
     if (this.cameraMode === 'isometric') {
-      this.cameraGoalPos = new THREE.Vector3(0, 19.2, 22.4);
+      this.cameraGoalPos = new THREE.Vector3(0, 19.5, 22.8);
       this.cameraGoalTarget.set(0, 0, 0);
     } else if (this.cameraMode === 'topdown') {
-      this.cameraGoalPos = new THREE.Vector3(0, 26, 2.2);
+      this.cameraGoalPos = new THREE.Vector3(0, 26.5, 2.2);
       this.cameraGoalTarget.set(0, 0, 0);
     } else if (this.cameraMode === 'follow') {
       this.cameraGoalPos = new THREE.Vector3(0, 12.2, 13.2);
@@ -1269,7 +1542,17 @@ export class SceneManager {
     return this.cameraMode;
   }
 
-  // ==================== LOOP & EVENTS ====================
+  // ==================== RAYCASTING (PAWNS FIRST, THEN TILES!) & LOOP ====================
+
+  _getVisiblePawnMeshes() {
+    const list = [];
+    for (const pawn of this.pawns.values()) {
+      if (pawn.visible && pawn.userData.figure) {
+        list.push(pawn.userData.figure);
+      }
+    }
+    return list;
+  }
 
   _bindEvents() {
     window.addEventListener('resize', () => {
@@ -1281,22 +1564,51 @@ export class SceneManager {
     });
 
     const el = this.renderer.domElement;
+
     el.addEventListener('pointerdown', (e) => {
       this.pointerDownPos = { x: e.clientX, y: e.clientY };
       this.cameraGoalPos = null;
     });
 
+    el.addEventListener('pointermove', (e) => {
+      const rect = el.getBoundingClientRect();
+      this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      this.raycaster.setFromCamera(this.pointer, this.camera);
+      const pawnHits = this.raycaster.intersectObjects(this._getVisiblePawnMeshes(), true);
+      if (pawnHits.length > 0) {
+        el.style.cursor = 'pointer';
+        return;
+      }
+      const tileHits = this.raycaster.intersectObjects(this.tileMeshes, false);
+      el.style.cursor = tileHits.length > 0 ? 'pointer' : 'grab';
+    });
+
     el.addEventListener('pointerup', (e) => {
       const dist = Math.hypot(e.clientX - this.pointerDownPos.x, e.clientY - this.pointerDownPos.y);
-      if (dist > 6 || !this.onTileClick) return;
+      if (dist > 6) return;
 
       const rect = el.getBoundingClientRect();
       this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       this.raycaster.setFromCamera(this.pointer, this.camera);
-      const hits = this.raycaster.intersectObjects(this.tileMeshes, false);
-      if (hits.length > 0) {
-        const idx = hits[0].object.userData.tileIndex;
+
+      // 1. Check Animal Pawns FIRST — clicking any animal triggers its bespoke reaction + voice!
+      const pawnHits = this.raycaster.intersectObjects(this._getVisiblePawnMeshes(), true);
+      if (pawnHits.length > 0) {
+        const hitId = pawnHits[0].object.userData.pawnPlayerId;
+        if (hitId) {
+          this.triggerPawnReaction(hitId);
+          if (this.onPawnClick) this.onPawnClick(hitId);
+          return;
+        }
+      }
+
+      // 2. Otherwise inspect clicked board tile
+      if (!this.onTileClick) return;
+      const tileHits = this.raycaster.intersectObjects(this.tileMeshes, false);
+      if (tileHits.length > 0) {
+        const idx = tileHits[0].object.userData.tileIndex;
         if (typeof idx === 'number') this.onTileClick(idx);
       }
     });
@@ -1308,32 +1620,34 @@ export class SceneManager {
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const t = this.clock.elapsedTime;
 
-    // 1. Spinning 3D World Globe + Orbiting Airplane + Pulsing Dice Arena Glow!
-    if (this.globeMesh) {
-      this.globeMesh.rotation.y += dt * 0.45;
-    }
-    if (this.globeOrbitGroup) {
-      this.globeOrbitGroup.rotation.y -= dt * 1.15;
-    }
-    if (this.diceArenaRing) {
-      this.diceArenaRing.material.emissiveIntensity = 0.5 + Math.sin(t * 3.0) * 0.22;
+    // 1. Gentle shimmering pond water scroll
+    if (this.pondWaterTex) {
+      this.pondWaterTex.offset.x = (t * 0.012) % 1;
+      this.pondWaterTex.offset.y = Math.sin(t * 0.25) * 0.015;
     }
 
-    // 2. Deck Lift Pulse on Card Draw
+    // 2. Spinning 3D Globe + Orbiting Airplane + Dice Arena Glow
+    if (this.globeMesh) this.globeMesh.rotation.y += dt * 0.45;
+    if (this.globeOrbitGroup) this.globeOrbitGroup.rotation.y -= dt * 1.15;
+    if (this.diceArenaRing) {
+      this.diceArenaRing.material.emissiveIntensity = 0.42 + Math.sin(t * 3.0) * 0.18;
+    }
+
+    // 3. Deck Lift Pulse
     ['kesempatan', 'takdir'].forEach((k) => {
       if (this.deckPulse[k] > 0 && this.deckMeshes[k]) {
         this.deckPulse[k] = Math.max(0, this.deckPulse[k] - dt * 1.4);
-        this.deckMeshes[k].position.y = 0.05 + Math.sin(this.deckPulse[k] * Math.PI) * 0.55;
+        this.deckMeshes[k].position.y = 0.06 + Math.sin(this.deckPulse[k] * Math.PI) * 0.55;
       }
     });
 
-    // 3. Smooth Glowing Active Tile Highlight
+    // 4. Active Tile Highlight
     if (this.activeTileGlow) {
       this.activeTileGlow.position.lerp(this.activeTileGlowTarget, 0.2);
-      this.activeTileGlow.userData.mat.opacity = 0.65 + Math.sin(t * 5.0) * 0.3;
+      this.activeTileGlow.userData.mat.opacity = 0.65 + Math.sin(t * 5.0) * 0.28;
     }
 
-    // 4. Drifting Sakura Petals
+    // 5. Drifting Sakura Petals
     for (const p of this.sakuraPetals) {
       const d = p.userData;
       p.position.x += d.vx * dt + Math.sin(t * 1.1 + d.swayOffset) * 0.25 * dt;
@@ -1341,12 +1655,12 @@ export class SceneManager {
       p.position.z += d.vz * dt;
       p.rotation.x += d.rotSpeed * dt;
       p.rotation.y += d.rotSpeed * 0.7 * dt;
-      if (p.position.y < -1.6 || p.position.x > 19) {
-        p.position.set(-17 + Math.random() * 26, 12 + Math.random() * 4, (Math.random() - 0.5) * 30);
+      if (p.position.y < -1.5 || p.position.x > 20) {
+        p.position.set(-18 + Math.random() * 26, 12 + Math.random() * 4, (Math.random() - 0.5) * 32);
       }
     }
 
-    // 5. Swimming Koi Fish
+    // 6. Swimming Koi Fish inside Pond Channel
     for (const koi of this.koiFish) {
       const d = koi.userData;
       d.angle += d.speed * dt;
@@ -1360,23 +1674,23 @@ export class SceneManager {
       d.tailPivot.rotation.y = Math.sin(t * 8.0 + d.phase) * 0.45;
     }
 
-    // 6. Bamboo Sway
+    // 7. Gentle Bamboo Sway
     for (const stalk of this.bambooStalks) {
-      stalk.rotation.z = Math.sin(t * 1.4 + stalk.userData.phase) * 0.04;
+      stalk.rotation.z = Math.sin(t * 1.4 + stalk.userData.phase) * 0.032;
     }
 
-    // 7. Warm Lantern Flicker
+    // 8. Warm Stone Lantern Flicker
     this.lanternLights.forEach((l, i) => {
-      l.intensity = 2.5 + Math.sin(t * 2.5 + i * 2.1) * 0.25;
+      l.intensity = 2.2 + Math.sin(t * 2.5 + i * 2.1) * 0.22;
     });
 
-    // 8. Living Articulated Animals
+    // 9. Living Articulated Animals (Idle + Locomotion + Click Reactions!)
     for (const pawn of this.pawns.values()) {
       if (!pawn.visible) continue;
       animateLivingAnimal(pawn, dt, t);
     }
 
-    // 9. 3D Celebration Coin & Star Bursts!
+    // 10. 3D Celebration & Reaction Particles
     for (let i = this.burstParticles.length - 1; i >= 0; i--) {
       const b = this.burstParticles[i];
       b.age += dt;
@@ -1388,16 +1702,15 @@ export class SceneManager {
       } else {
         b.vy -= 11.5 * dt;
         b.mesh.position.x += b.vx * dt;
-        b.mesh.position.y = Math.max(0.12, b.mesh.position.y + b.vy * dt);
+        b.mesh.position.y = Math.max(TILE_TOP_Y + 0.08, b.mesh.position.y + b.vy * dt);
         b.mesh.position.z += b.vz * dt;
         b.mesh.rotation.x += 7 * dt;
         b.mesh.rotation.y += 9 * dt;
-        const sc = 1 - p * 0.65;
-        b.mesh.scale.setScalar(sc);
+        b.mesh.scale.setScalar(1 - p * 0.65);
       }
     }
 
-    // 10. Landing Ripples
+    // 11. Landing Ripples
     for (let i = this.ripples.length - 1; i >= 0; i--) {
       const r = this.ripples[i];
       r.age += dt;
@@ -1414,7 +1727,7 @@ export class SceneManager {
       }
     }
 
-    // 11. Pop-in Houses/Hotels
+    // 12. Pop-in Houses/Hotels
     for (let i = this.popAnimations.length - 1; i >= 0; i--) {
       const a = this.popAnimations[i];
       a.elapsed += dt;
@@ -1427,7 +1740,7 @@ export class SceneManager {
       }
     }
 
-    // 12. Smooth Camera
+    // 13. Smooth Camera
     if (this.cameraGoalPos) {
       this.camera.position.lerp(this.cameraGoalPos, 0.06);
       if (this.camera.position.distanceTo(this.cameraGoalPos) < 0.08) {

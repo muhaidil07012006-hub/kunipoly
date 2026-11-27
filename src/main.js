@@ -182,8 +182,24 @@ const dom = {
 };
 
 // ==================== CORE INSTANCES ====================
+const ANIMAL_REACTIONS = {
+  neko: 'Meong~! (Lompat & berputar senang)',
+  shiba: 'Guk! Guk! (Mengibaskan ekor)',
+  tori: 'Kukuruyuk! (Mengepakkan sayap)',
+  usagi: 'Boing~! (Lompat tinggi girang)',
+  panda: 'Mrr-hmph! (Bergoyang & melambai)',
+  kaeru: 'Kwek! Kwek! (Melompat lincah)',
+};
+
 const scene = new SceneManager(dom.canvasContainer, {
   onTileClick: (tileIndex) => showTileInspector(tileIndex),
+  onPawnClick: (playerId) => {
+    const p = app.state?.players?.find((pl) => pl.id === playerId);
+    const animalId = p?.animal || (playerId === 'preview1' ? app.profile.animal : 'neko');
+    const name = p?.name || getAnimalLabel(animalId);
+    sound.playAnimalVoice(animalId, true);
+    showToast(`${name}: ${ANIMAL_REACTIONS[animalId] || 'Hai!'}`, 'amber');
+  },
 });
 
 const jukebox = new MusicJukebox({

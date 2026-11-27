@@ -1,17 +1,22 @@
 // ==========================================================================
-// Articulated Living 3D Animals (Three.js) — NOT Statues!
-// Each animal stands directly on its own legs/paws with animated limbs,
-// wagging tails, flapping wings, twitching ears, and species-specific gaits.
+// Articulated Living 3D Animals (Three.js) with Interactive Click Reactions!
+// Click any pawn on the board to see its bespoke real-animal reaction + voice:
+// - Neko (Cat): Playful pounce & happy 360° spin + tail straight up
+// - Shiba (Dog): Excited double hop + rapid tail wag frenzy + head tilt
+// - Tori (Chicken): Wing-flapping flutter jump + proud crowing beak-up pose
+// - Usagi (Rabbit): Joyful high bunny "binky" mid-air twist jump + floppy ears
+// - Panda: Adorable sideways roly-poly belly-bounce wave
+// - Kaeru (Frog): High springy frog leap with extended legs + puffed throat
 // ==========================================================================
 
 import * as THREE from 'three';
 
-const MAT_EYE = new THREE.MeshStandardMaterial({ color: 0x151821, roughness: 0.12, metalness: 0.1 });
+const MAT_EYE = new THREE.MeshStandardMaterial({ color: 0x151821, roughness: 0.12, metalness: 0.12 });
 const MAT_SHINE = new THREE.MeshBasicMaterial({ color: 0xffffff });
-const MAT_PINK = new THREE.MeshStandardMaterial({ color: 0xf599aa, roughness: 0.5 });
+const MAT_PINK = new THREE.MeshStandardMaterial({ color: 0xf599aa, roughness: 0.48 });
 const MAT_CHEEK = new THREE.MeshStandardMaterial({ color: 0xf48282, roughness: 0.55 });
 
-function mat(hex, roughness = 0.48, metalness = 0.04) {
+function mat(hex, roughness = 0.46, metalness = 0.04) {
   return new THREE.MeshStandardMaterial({ color: hex, roughness, metalness });
 }
 
@@ -39,9 +44,8 @@ function buildNeko(playerHex) {
   const bodyRoot = new THREE.Group();
   const coat = mat(0xf4b668);
   const cream = mat(0xfff7ea);
-  const collarMat = mat(playerHex, 0.32, 0.12);
+  const collarMat = mat(playerHex, 0.3, 0.15);
 
-  // Horizontal quadruped torso
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.34, 8, 16), coat);
   torso.rotation.x = Math.PI / 2;
   torso.position.set(0, 0.34, -0.02);
@@ -52,17 +56,15 @@ function buildNeko(playerHex) {
   chest.position.set(0, 0.33, 0.18);
   bodyRoot.add(chest);
 
-  // Collar + Bell
   const collar = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.036, 10, 18), collarMat);
   collar.position.set(0, 0.42, 0.22);
   collar.rotation.x = 0.45;
   bodyRoot.add(collar);
 
-  const bell = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 10), mat(0xf6c544, 0.22, 0.6));
+  const bell = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 10), mat(0xf6c544, 0.2, 0.7));
   bell.position.set(0, 0.31, 0.31);
   bodyRoot.add(bell);
 
-  // Articulated 4 Legs
   const makeCatLeg = () => {
     const g = new THREE.Group();
     const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.18, 6, 10), coat);
@@ -81,7 +83,6 @@ function buildNeko(playerHex) {
   const legBR = makeLegPivot(0.12, 0.25, -0.18, makeCatLeg());
   bodyRoot.add(legFL, legFR, legBL, legBR);
 
-  // Articulated Head
   const headGroup = new THREE.Group();
   headGroup.position.set(0, 0.56, 0.26);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 14), coat);
@@ -113,7 +114,6 @@ function buildNeko(playerHex) {
   headGroup.add(nose);
   bodyRoot.add(headGroup);
 
-  // Articulated Swishing Tail
   const tailPivot = new THREE.Group();
   tailPivot.position.set(0, 0.39, -0.28);
   const tailStem = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.3, 6, 10), coat);
@@ -137,7 +137,7 @@ function buildShiba(playerHex) {
   const bodyRoot = new THREE.Group();
   const coat = mat(0xde7d36);
   const cream = mat(0xfff6e6);
-  const scarfMat = mat(playerHex, 0.35, 0.08);
+  const scarfMat = mat(playerHex, 0.34, 0.1);
 
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.21, 0.36, 8, 16), coat);
   torso.rotation.x = Math.PI / 2;
@@ -150,7 +150,6 @@ function buildShiba(playerHex) {
   belly.scale.set(0.88, 0.85, 1.35);
   bodyRoot.add(belly);
 
-  // Scarf
   const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.042, 10, 20), scarfMat);
   scarf.position.set(0, 0.45, 0.22);
   scarf.rotation.x = 0.48;
@@ -174,7 +173,6 @@ function buildShiba(playerHex) {
   const legBR = makeLegPivot(0.13, 0.27, -0.19, makeDogLeg());
   bodyRoot.add(legFL, legFR, legBL, legBR);
 
-  // Articulated Head
   const headGroup = new THREE.Group();
   headGroup.position.set(0, 0.6, 0.27);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 16, 14), coat);
@@ -213,7 +211,6 @@ function buildShiba(playerHex) {
   addCuteEyes(headGroup, 0.03, 0.2, 0.1, 0.04);
   bodyRoot.add(headGroup);
 
-  // Curled Wagging Tail
   const tailPivot = new THREE.Group();
   tailPivot.position.set(0, 0.44, -0.28);
   const tail = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.05, 10, 16, Math.PI * 1.45), coat);
@@ -233,7 +230,7 @@ function buildShiba(playerHex) {
 function buildTori(playerHex) {
   const bodyRoot = new THREE.Group();
   const white = mat(0xfcf8f0, 0.48);
-  const red = mat(0xe34538, 0.38);
+  const red = mat(0xe34538, 0.36);
   const orange = mat(0xf4a938, 0.35);
   const ribbonMat = mat(playerHex, 0.35);
 
@@ -243,7 +240,6 @@ function buildTori(playerHex) {
   body.castShadow = true;
   bodyRoot.add(body);
 
-  // Articulated 2 Chicken Legs
   const makeChickenLeg = () => {
     const g = new THREE.Group();
     const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.024, 0.2, 8), orange);
@@ -258,7 +254,6 @@ function buildTori(playerHex) {
   const legR = makeLegPivot(0.11, 0.22, 0.02, makeChickenLeg());
   bodyRoot.add(legL, legR);
 
-  // Articulated Flapping Wings
   const wings = [];
   [-1, 1].forEach((side) => {
     const wp = new THREE.Group();
@@ -272,13 +267,11 @@ function buildTori(playerHex) {
     wings.push(wp);
   });
 
-  // Collar ribbon
   const ribbon = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.032, 8, 18), ribbonMat);
   ribbon.position.set(0, 0.59, 0.14);
   ribbon.rotation.x = Math.PI / 2.2;
   bodyRoot.add(ribbon);
 
-  // Articulated Bobbing Head
   const headGroup = new THREE.Group();
   headGroup.position.set(0, 0.72, 0.16);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 14), white);
@@ -303,7 +296,6 @@ function buildTori(playerHex) {
   addCuteEyes(headGroup, 0.04, 0.15, 0.095, 0.038);
   bodyRoot.add(headGroup);
 
-  // Articulated Tail Feathers
   const tailPivot = new THREE.Group();
   tailPivot.position.set(0, 0.48, -0.3);
   const tail = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.24, 6), white);
@@ -336,7 +328,6 @@ function buildUsagi(playerHex) {
   collar.rotation.x = 0.65;
   bodyRoot.add(collar);
 
-  // Front paws + Big Hind Hopping Feet
   const makeFrontPaw = () => {
     const p = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.14, 6, 10), fur);
     p.position.y = -0.1;
@@ -361,7 +352,6 @@ function buildUsagi(playerHex) {
   const legBR = makeLegPivot(0.15, 0.21, -0.14, makeHindFoot());
   bodyRoot.add(legFL, legFR, legBL, legBR);
 
-  // Articulated Head + Bouncy Long Ears
   const headGroup = new THREE.Group();
   headGroup.position.set(0, 0.58, 0.2);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 14), fur);
@@ -493,7 +483,7 @@ function buildPanda(playerHex) {
 // -------------------- 6. KAERU (Leaping Frog) --------------------
 function buildKaeru(playerHex) {
   const bodyRoot = new THREE.Group();
-  const green = mat(0x52b666, 0.4);
+  const green = mat(0x52b666, 0.38);
   const bellyMat = mat(0xe0f5be, 0.48);
   const white = mat(0xffffff, 0.2);
   const ribbonMat = mat(playerHex, 0.35);
@@ -509,12 +499,10 @@ function buildKaeru(playerHex) {
   belly.scale.set(0.96, 0.72, 0.85);
   bodyRoot.add(belly);
 
-  // Cute bowtie
   const bow = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.07, 0.06), ribbonMat);
   bow.position.set(0, 0.28, 0.31);
   bodyRoot.add(bow);
 
-  // Frog Front Arms & Springy Back Legs
   const makeFrogArm = () => {
     const a = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.14, 6, 8), green);
     a.position.y = -0.09;
@@ -540,7 +528,6 @@ function buildKaeru(playerHex) {
   const legBR = makeLegPivot(0.22, 0.18, -0.16, makeFrogHind());
   bodyRoot.add(legFL, legFR, legBL, legBR);
 
-  // Head with Big Top Frog Eyes
   const headGroup = new THREE.Group();
   headGroup.position.set(0, 0.44, 0.1);
   [-1, 1].forEach((side) => {
@@ -574,15 +561,12 @@ function buildKaeru(playerHex) {
 }
 
 /**
- * Creates a living, ground-standing 3D Animal (NO stiff statue pedestal!).
- * Includes a subtle flat ground color ring & active-turn halo so players remain
- * immediately distinguishable while walking naturally on their paws/feet.
+ * Creates a ground-standing 3D Animal with zero Z-fighting ground ring & clickable hit tagging.
  */
-export function createAnimalPawn(animalId, playerHex = '#E04F3E') {
+export function createAnimalPawn(animalId, playerHex = '#D94436', playerId = '') {
   const root = new THREE.Group();
   const colorInt = new THREE.Color(playerHex);
 
-  // Thin flat ground color halo (subtle player badge right on the tile surface)
   const groundRing = new THREE.Mesh(
     new THREE.RingGeometry(0.32, 0.4, 28),
     new THREE.MeshBasicMaterial({
@@ -590,24 +574,29 @@ export function createAnimalPawn(animalId, playerHex = '#E04F3E') {
       transparent: true,
       opacity: 0.72,
       side: THREE.DoubleSide,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
     })
   );
   groundRing.rotation.x = -Math.PI / 2;
-  groundRing.position.y = 0.015;
+  groundRing.position.y = 0.025;
   root.add(groundRing);
 
-  // Active Turn Pulsing Outer Ring
   const aura = new THREE.Mesh(
     new THREE.RingGeometry(0.44, 0.56, 32),
     new THREE.MeshBasicMaterial({
       color: colorInt,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.88,
       side: THREE.DoubleSide,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
     })
   );
   aura.rotation.x = -Math.PI / 2;
-  aura.position.y = 0.02;
+  aura.position.y = 0.03;
   aura.visible = false;
   root.add(aura);
 
@@ -637,7 +626,15 @@ export function createAnimalPawn(animalId, playerHex = '#E04F3E') {
   built.bodyRoot.scale.setScalar(1.06);
   root.add(built.bodyRoot);
 
+  // Tag every child mesh so raycaster immediately knows which player pawn was clicked!
+  built.bodyRoot.traverse((obj) => {
+    if (obj.isMesh) {
+      obj.userData.pawnPlayerId = playerId;
+    }
+  });
+
   root.userData = {
+    playerId,
     animalId,
     figure: built.bodyRoot,
     parts: built.parts,
@@ -647,14 +644,22 @@ export function createAnimalPawn(animalId, playerHex = '#E04F3E') {
     isActive: false,
     isMoving: false,
     moveCycle: 0,
+    reaction: null, // { elapsed, duration }
   };
 
   return root;
 }
 
 /**
- * Animates each animal organically: idle breathing, head look-around, tail wagging,
- * ear twitching, and real species-specific locomotion while moving!
+ * Triggers a lively species-specific reaction when the player clicks/pets the pawn!
+ */
+export function startAnimalReaction(pawn) {
+  if (!pawn || pawn.userData.isMoving) return;
+  pawn.userData.reaction = { elapsed: 0, duration: 0.92 };
+}
+
+/**
+ * Animates each living animal: click reaction, locomotion gait, or idle living behavior.
  */
 export function animateLivingAnimal(pawn, dt, t) {
   const ud = pawn.userData;
@@ -664,6 +669,99 @@ export function animateLivingAnimal(pawn, dt, t) {
 
   const p = ud.phase;
 
+  // 1. CLICK-TO-REACT BESPOKE SPECIES ANIMATION!
+  if (ud.reaction && !ud.isMoving) {
+    ud.reaction.elapsed += dt;
+    const u = Math.min(ud.reaction.elapsed / ud.reaction.duration, 1);
+    const id = ud.animalId;
+
+    if (id === 'neko') {
+      // Cat: playful crouch -> joyful pounce + 360° spin + wiggly upright tail!
+      const hop = Math.sin(u * Math.PI);
+      fig.position.y = hop * 0.65;
+      fig.rotation.y = u * Math.PI * 2;
+      fig.rotation.x = Math.sin(u * Math.PI * 2) * 0.25;
+      if (parts.tail) parts.tail.rotation.z = Math.sin(u * Math.PI * 10) * 0.6;
+      if (parts.legs) parts.legs.forEach((l, i) => { l.rotation.x = (i < 2 ? -0.7 : 0.7) * hop; });
+    } else if (id === 'shiba') {
+      // Shiba Dog: excited double happy hops + rapid wagging tail + playful head tilt!
+      const hops = Math.abs(Math.sin(u * Math.PI * 2));
+      fig.position.y = hops * 0.55;
+      fig.rotation.z = Math.sin(u * Math.PI * 4) * 0.14;
+      if (parts.head) parts.head.rotation.z = Math.sin(u * Math.PI * 2) * 0.35;
+      if (parts.tail) parts.tail.rotation.z = Math.sin(u * Math.PI * 16) * 0.75;
+      if (parts.legs) {
+        parts.legs[0].rotation.x = -0.9 * hops;
+        parts.legs[1].rotation.x = -0.9 * hops;
+        parts.legs[2].rotation.x = 0.5 * hops;
+        parts.legs[3].rotation.x = 0.5 * hops;
+      }
+    } else if (id === 'tori') {
+      // Chicken: wing-flapping flutter jump + proud crowing beak pointed skyward!
+      const flutter = Math.sin(u * Math.PI);
+      fig.position.y = flutter * 0.75;
+      if (parts.wings) {
+        const flap = Math.abs(Math.sin(u * Math.PI * 10)) * 1.15;
+        parts.wings[0].rotation.z = flap;
+        parts.wings[1].rotation.z = -flap;
+      }
+      if (parts.head) {
+        parts.head.rotation.x = -0.52 * flutter; // crowing upward!
+        parts.head.position.z = 0.16 + 0.08 * flutter;
+      }
+      if (parts.legs) {
+        parts.legs[0].rotation.x = Math.sin(u * Math.PI * 8) * 0.45;
+        parts.legs[1].rotation.x = -Math.sin(u * Math.PI * 8) * 0.45;
+      }
+    } else if (id === 'usagi') {
+      // Rabbit: joyful bunny "binky" high mid-air twist jump + wildly bouncing ears!
+      const leap = Math.sin(u * Math.PI);
+      fig.position.y = leap * 0.95;
+      fig.rotation.y = Math.sin(u * Math.PI) * 0.85;
+      fig.rotation.z = Math.sin(u * Math.PI * 2) * 0.25;
+      if (parts.ears) {
+        parts.ears[0].rotation.x = -0.55 * leap;
+        parts.ears[1].rotation.x = 0.45 * leap;
+      }
+      if (parts.legs) {
+        parts.legs[2].rotation.x = 0.95 * leap;
+        parts.legs[3].rotation.x = 0.95 * leap;
+      }
+    } else if (id === 'panda') {
+      // Panda: adorable chubby roly-poly sideways tumble + waving front paws!
+      const bounce = Math.sin(u * Math.PI);
+      fig.position.y = bounce * 0.42;
+      fig.rotation.z = Math.sin(u * Math.PI * 2) * 0.55;
+      if (parts.legs) {
+        parts.legs[0].rotation.x = -1.2 * bounce;
+        parts.legs[1].rotation.x = -1.2 * bounce;
+      }
+      if (parts.head) parts.head.rotation.y = Math.sin(u * Math.PI * 4) * 0.4;
+    } else if (id === 'kaeru') {
+      // Frog: huge springy frog jump + extended hind legs + puffed throat!
+      const jump = Math.sin(u * Math.PI);
+      fig.position.y = jump * 1.05;
+      fig.rotation.x = -Math.cos(u * Math.PI) * 0.35;
+      if (parts.legs) {
+        parts.legs[2].rotation.x = 1.25 * jump;
+        parts.legs[3].rotation.x = 1.25 * jump;
+      }
+      if (parts.belly) {
+        const puff = 1 + Math.sin(u * Math.PI * 4) * 0.28;
+        parts.belly.scale.set(0.96 * puff, 0.72 * puff, 0.85 * puff);
+      }
+    }
+
+    if (u >= 1) {
+      ud.reaction = null;
+      fig.position.y = 0;
+      fig.rotation.set(0, 0, 0);
+      if (parts.belly) parts.belly.scale.set(0.96, 0.72, 0.85);
+    }
+    return;
+  }
+
+  // 2. MOVING LOCOMOTION GAIT
   if (ud.isMoving) {
     ud.moveCycle += dt * 16;
     const c = ud.moveCycle;
@@ -710,7 +808,7 @@ export function animateLivingAnimal(pawn, dt, t) {
     return;
   }
 
-  // ---- IDLE LIVING BEHAVIOR ----
+  // 3. IDLE LIVING BEHAVIOR
   const breathe = Math.sin(t * 2.5 + p);
   fig.position.y = ud.isActive ? Math.abs(Math.sin(t * 3.6)) * 0.08 : 0;
   fig.scale.set(
@@ -720,14 +818,9 @@ export function animateLivingAnimal(pawn, dt, t) {
   );
   fig.rotation.z = ud.isActive ? Math.sin(t * 3.6) * 0.045 : 0;
 
-  // Reset legs smoothly to standing stance
   if (parts.legs) {
-    parts.legs.forEach((leg) => {
-      leg.rotation.x *= 0.82;
-    });
+    parts.legs.forEach((leg) => { leg.rotation.x *= 0.82; });
   }
-
-  // Curious head look-around & tilt
   if (parts.head) {
     parts.head.rotation.y = Math.sin(t * 1.1 + p * 2) * 0.22;
     parts.head.rotation.z = Math.sin(t * 0.85 + p) * 0.08;
@@ -736,29 +829,21 @@ export function animateLivingAnimal(pawn, dt, t) {
       parts.head.position.z = 0.16 + Math.max(0, Math.sin(t * 3.0 + p)) * 0.03;
     }
   }
-
-  // Tail wag / swish (excited faster wag on active turn!)
   if (parts.tail) {
     const wagSpeed = ud.isActive ? 8.5 : 2.8;
     const wagAmp = ud.isActive ? 0.42 : 0.2;
     parts.tail.rotation.z = Math.sin(t * wagSpeed + p) * wagAmp;
   }
-
-  // Ear twitch
   if (parts.ears) {
     const twitch = Math.pow(Math.max(0, Math.sin(t * 1.9 + p)), 12) * 0.25;
     parts.ears[0].rotation.x = twitch;
     parts.ears[1].rotation.x = -twitch * 0.5;
   }
-
-  // Bird gentle wing ruffle
   if (parts.wings) {
     const ruffle = ud.isActive ? Math.abs(Math.sin(t * 4.5)) * 0.22 : 0.04;
     parts.wings[0].rotation.z = ruffle;
     parts.wings[1].rotation.z = -ruffle;
   }
-
-  // Active aura pulse
   if (ud.isActive && ud.aura) {
     const s = 1 + Math.sin(t * 4.2) * 0.12;
     ud.aura.scale.set(s, s, 1);
@@ -766,9 +851,6 @@ export function animateLivingAnimal(pawn, dt, t) {
   }
 }
 
-/**
- * Clean vector SVG emblems for Lobby & HUD (Zero emoji icons!)
- */
 export function getAnimalSvg(animalId) {
   switch (animalId) {
     case 'neko':
