@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Shippori+Mincho:wght@600;700;800&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=7" />
 
   <script type="importmap">
     {
@@ -98,7 +98,7 @@
           <div class="brand-copy">
             <div class="brand-eyebrow">WORLD LANDMARK BOARD · 3D MULTIPLAYER</div>
             <h1 class="brand-title">KuniPoly</h1>
-            <p class="brand-subtitle">Beli negara berilustrasi landmark dunia, adu strategi 2–3 pemain dengan hewan 3D hidup.</p>
+            <p class="brand-subtitle">Beli ibu kota dunia, adu strategi 2–8 pemain dengan 8 hewan 3D hidup.</p>
           </div>
         </div>
         <button type="button" id="btn-lobby-music" class="btn btn-secondary btn-sm lobby-music-btn">
@@ -164,14 +164,18 @@
         <section class="washi-card room-panel" aria-labelledby="room-heading">
           <div id="panel-online" class="mode-panel">
             <div class="card-section-header">
-              <h2 id="room-heading">Room Multiplayer (2–3 Pemain)</h2>
+              <h2 id="room-heading">Room Multiplayer (2–8 Pemain)</h2>
               <span class="jp-tag" aria-hidden="true">対戦部屋</span>
             </div>
 
             <div id="online-entry">
-              <p class="panel-desc">
-                Buat room untuk mendapatkan <strong>Kode Room &amp; Link Undangan</strong>, atau masukkan kode temanmu untuk langsung bergabung.
-              </p>
+              <div class="field-group" style="margin-bottom:12px">
+                <span class="field-label">Ukuran Room &amp; Papan</span>
+                <div class="segmented-control" id="online-size-selector">
+                  <button type="button" class="seg-btn active" data-max="4">2–4 Pemain (28 Petak)</button>
+                  <button type="button" class="seg-btn" data-max="8">2–8 Pemain (36 Petak Luas)</button>
+                </div>
+              </div>
 
               <button id="btn-create-room" class="btn btn-primary btn-lg btn-full">
                 <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -241,16 +245,18 @@
               Langsung bermain melawan Bot AI cerdas yang bisa membeli negara, membangun properti, dan mengatur strategi.
             </p>
             <div class="field-group">
-              <span class="field-label">Jumlah Lawan Bot</span>
-              <div class="segmented-control" id="bot-count-selector">
-                <button class="seg-btn" data-bots="1">1 Bot (2 Pemain)</button>
-                <button class="seg-btn active" data-bots="2">2 Bot (3 Pemain)</button>
+              <span class="field-label">Jumlah Pemain &amp; Ukuran Papan</span>
+              <div class="segmented-control four-col" id="bot-count-selector">
+                <button type="button" class="seg-btn" data-bots="1">2P (1 Bot)</button>
+                <button type="button" class="seg-btn active" data-bots="2">3P (2 Bot)</button>
+                <button type="button" class="seg-btn" data-bots="3">4P (3 Bot)</button>
+                <button type="button" class="seg-btn" data-bots="7">8P Luas (7 Bot)</button>
               </div>
             </div>
             <div class="rules-mini-box">
               <div class="rule-pill"><span>Modal Awal</span><strong>$1,500</strong></div>
               <div class="rule-pill"><span>Lewat START</span><strong>+$200</strong></div>
-              <div class="rule-pill"><span>Total Petak</span><strong>28 Petak</strong></div>
+              <div class="rule-pill"><span>Ukuran Papan</span><strong id="solo-board-pill">28 Petak</strong></div>
             </div>
             <button id="btn-start-solo" class="btn btn-primary btn-lg btn-full">
               <span>Mulai Lawan Bot</span>
@@ -263,13 +269,15 @@
               <span class="jp-tag" aria-hidden="true">対面対戦</span>
             </div>
             <p class="panel-desc">
-              Main bergantian di layar yang sama untuk 2 atau 3 pemain.
+              Main bergantian di layar yang sama. Untuk 5–8 pemain papan otomatis diperluas menjadi 36 petak!
             </p>
             <div class="field-group">
               <span class="field-label">Jumlah Pemain</span>
-              <div class="segmented-control" id="local-count-selector">
-                <button class="seg-btn active" data-count="2">2 Pemain</button>
-                <button class="seg-btn" data-count="3">3 Pemain</button>
+              <div class="segmented-control four-col" id="local-count-selector">
+                <button type="button" class="seg-btn active" data-count="2">2P</button>
+                <button type="button" class="seg-btn" data-count="3">3P</button>
+                <button type="button" class="seg-btn" data-count="4">4P</button>
+                <button type="button" class="seg-btn" data-count="8">8P Luas</button>
               </div>
             </div>
             <div id="local-extra-players" class="local-extra-list"></div>
@@ -303,6 +311,13 @@
       </div>
 
       <div class="topbar-right">
+        <button id="btn-focus-pawn" class="icon-btn focus-toggle-btn" title="Fokus kamera pada bidak aktif" aria-label="Fokus kamera pada bidak aktif" aria-pressed="false">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+            <circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+          </svg>
+          <span class="btn-label-desktop" id="focus-pawn-label">Fokus Bidak</span>
+        </button>
+
         <button id="btn-hud-music" class="icon-btn music-toggle-btn" title="Antrian Musik YouTube / Spotify" aria-label="Buka Antrian Musik">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
             <path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
@@ -311,27 +326,21 @@
           <span id="hud-music-badge" class="music-dot-badge" hidden>0</span>
         </button>
 
-        <button id="btn-mobile-chat" class="icon-btn mobile-only" title="Catatan & Chat" aria-label="Buka Catatan dan Chat">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-          </svg>
-        </button>
-
-        <button id="btn-graphics-mode" class="icon-btn" title="Mode Grafis (Ringan untuk HP / HD)" aria-label="Ganti Mode Grafis">
+        <button id="btn-graphics-mode" class="icon-btn desktop-only-btn" title="Mode Grafis (Ringan untuk HP / HD)" aria-label="Ganti Mode Grafis">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
           </svg>
           <span class="btn-label-desktop" id="graphics-mode-label">HD</span>
         </button>
 
-        <button id="btn-cam-mode" class="icon-btn" title="Ganti sudut kamera" aria-label="Ganti sudut kamera">
+        <button id="btn-cam-mode" class="icon-btn desktop-only-btn" title="Ganti sudut kamera" aria-label="Ganti sudut kamera">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>
           </svg>
           <span class="btn-label-desktop" id="cam-mode-label">Isometrik</span>
         </button>
 
-        <button id="btn-toggle-sound" class="icon-btn" title="Efek Suara Game" aria-label="Matikan atau nyalakan efek suara" aria-pressed="true">
+        <button id="btn-toggle-sound" class="icon-btn desktop-only-btn" title="Efek Suara Game" aria-label="Matikan atau nyalakan efek suara" aria-pressed="true">
           <svg id="icon-sound-on" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
           </svg>
@@ -346,13 +355,48 @@
           </svg>
         </button>
 
-        <button id="btn-exit-game" class="icon-btn danger-hover" title="Kembali ke Lobby" aria-label="Kembali ke Lobby">
+        <button id="btn-exit-game" class="icon-btn danger-hover desktop-only-btn" title="Kembali ke Lobby" aria-label="Kembali ke Lobby">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
           </svg>
         </button>
+
+        <!-- Clean Single Menu Button on Mobile Phones (keeps top bar airy & uncluttered!) -->
+        <button id="btn-mobile-menu" class="icon-btn mobile-only" title="Menu Lainnya" aria-label="Buka Menu" aria-expanded="false">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>
+          </svg>
+        </button>
       </div>
     </header>
+
+    <!-- Mobile Quick Menu Popover -->
+    <div id="mobile-menu-popover" class="mobile-menu-popover" hidden>
+      <button type="button" id="menu-open-chat" class="menu-row-btn">
+        <span>Catatan &amp; Chat</span>
+      </button>
+      <button type="button" id="menu-open-chance" class="menu-row-btn">
+        <span>Kartu Kesempatan (16)</span>
+      </button>
+      <button type="button" id="menu-cycle-cam" class="menu-row-btn">
+        <span>Sudut Kamera</span>
+        <strong id="menu-cam-val">Isometrik</strong>
+      </button>
+      <button type="button" id="menu-toggle-gfx" class="menu-row-btn">
+        <span>Mode Grafis</span>
+        <strong id="menu-gfx-val">Ringan</strong>
+      </button>
+      <button type="button" id="menu-toggle-sound" class="menu-row-btn">
+        <span>Efek Suara</span>
+        <strong id="menu-sound-val">Aktif</strong>
+      </button>
+      <button type="button" id="menu-open-rules" class="menu-row-btn">
+        <span>Panduan Bermain</span>
+      </button>
+      <button type="button" id="menu-exit-lobby" class="menu-row-btn danger">
+        <span>Keluar ke Lobby</span>
+      </button>
+    </div>
 
     <!-- Left Rail: Player Cards + Always-Visible Kartu Kesempatan Widget -->
     <div class="hud-left-rail">
@@ -551,6 +595,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js"></script>
+  <script type="module" src="./src/main.js?v=7"></script>
 </body>
 </html>

@@ -7,7 +7,9 @@
 import {
   ANIMALS,
   PLAYER_COLORS,
-  BOARD_TILES,
+  getBoardTiles,
+  getJailIndex,
+  getFreeParkingIndex,
   COLOR_GROUPS,
   COMMAND_CARDS,
   JAIL_BAIL,
@@ -30,10 +32,16 @@ const app = {
     color: PLAYER_COLORS[0].hex,
   },
   soloBotCount: 2,
+  onlineMaxPlayers: 4,
   localPlayerCount: 2,
   localExtraConfigs: [
     { name: 'Pemain 2', animal: 'shiba', color: PLAYER_COLORS[1].hex },
     { name: 'Pemain 3', animal: 'tori', color: PLAYER_COLORS[2].hex },
+    { name: 'Pemain 4', animal: 'usagi', color: PLAYER_COLORS[3].hex },
+    { name: 'Pemain 5', animal: 'panda', color: PLAYER_COLORS[4].hex },
+    { name: 'Pemain 6', animal: 'kaeru', color: PLAYER_COLORS[5].hex },
+    { name: 'Pemain 7', animal: 'kitsune', color: PLAYER_COLORS[6].hex },
+    { name: 'Pemain 8', animal: 'ahiru', color: PLAYER_COLORS[7].hex },
   ],
   state: null,
   lastDrawnCard: null,
@@ -80,6 +88,7 @@ const dom = {
   // Online lobby
   onlineEntry: $('online-entry'),
   onlineWaiting: $('online-waiting'),
+  onlineSizeSelector: $('online-size-selector'),
   btnCreateRoom: $('btn-create-room'),
   roomCodeInput: $('room-code-input'),
   btnJoinRoom: $('btn-join-room'),
@@ -95,6 +104,7 @@ const dom = {
 
   // Solo & Local lobby
   botCountSelector: $('bot-count-selector'),
+  soloBoardPill: $('solo-board-pill'),
   btnStartSolo: $('btn-start-solo'),
   localCountSelector: $('local-count-selector'),
   localExtraPlayers: $('local-extra-players'),
@@ -106,7 +116,20 @@ const dom = {
   hudRoomCode: $('hud-room-code'),
   btnHudCopy: $('btn-hud-copy'),
   hudPotAmount: $('hud-pot-amount'),
-  btnMobileChat: $('btn-mobile-chat'),
+  btnFocusPawn: $('btn-focus-pawn'),
+  focusPawnLabel: $('focus-pawn-label'),
+  btnMobileMenu: $('btn-mobile-menu'),
+  mobileMenuPopover: $('mobile-menu-popover'),
+  menuOpenChat: $('menu-open-chat'),
+  menuOpenChance: $('menu-open-chance'),
+  menuCycleCam: $('menu-cycle-cam'),
+  menuCamVal: $('menu-cam-val'),
+  menuToggleGfx: $('menu-toggle-gfx'),
+  menuGfxVal: $('menu-gfx-val'),
+  menuToggleSound: $('menu-toggle-sound'),
+  menuSoundVal: $('menu-sound-val'),
+  menuOpenRules: $('menu-open-rules'),
+  menuExitLobby: $('menu-exit-lobby'),
   btnGraphicsMode: $('btn-graphics-mode'),
   graphicsModeLabel: $('graphics-mode-label'),
   btnCamMode: $('btn-cam-mode'),
@@ -192,6 +215,8 @@ const ANIMAL_REACTIONS = {
   usagi: 'Boing~! (Lompat tinggi girang)',
   panda: 'Mrr-hmph! (Bergoyang & melambai)',
   kaeru: 'Kwek! Kwek! (Melompat lincah)',
+  kitsune: 'Kon-kon! (Melompat berputar lincah)',
+  ahiru: 'Kwak! Kwak! (Mengepak & bergoyang)',
 };
 
 const scene = new SceneManager(dom.canvasContainer, {
@@ -220,8 +245,8 @@ const engine = new MonopolyEngine({
 });
 
 const mp = new MultiplayerManager({
-  onLobbyUpdate: (players, roomCode, myId, isHost) => {
-    renderOnlineWaitingRoom(players, roomCode, myId, isHost);
+  onLobbyUpdate: (players, roomCode, myId, isHost, maxPlayers, boardSize) => {
+    renderOnlineWaitingRoom(players, roomCode, myId, isHost, maxPlayers, boardSize);
   },
   onGameStart: (initialState) => {
     enterGameView(initialState);
@@ -413,12 +438,30 @@ function initLobbyUI() {
     });
   });
 
+  // Online room size (2-4P / 28 tiles vs 2-8P / 36 Mega tiles)
+  dom.onlineSizeSelector?.querySelectorAll('.seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      app.onlineMaxPlayers = Number(btn.dataset.max);
+      dom.onlineSizeSelector.querySelectorAll('.seg-btn').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+      scene.configureBoard(app.onlineMaxPlayers >= 8 ? 36 : 28);
+      syncLobbyPreviewPawn();
+    });
+  });
+
   dom.botCountSelector.querySelectorAll('.seg-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       app.soloBotCount = Number(btn.dataset.bots);
       dom.botCountSelector.querySelectorAll('.seg-btn').forEach((b) => {
         b.classList.toggle('active', b === btn);
       });
+      const size = app.soloBotCount + 1 > 4 ? 36 : 28;
+      if (dom.soloBoardPill) {
+        dom.soloBoardPill.textContent = size === 36 ? '36 Petak Luas' : '28 Petak';
+      }
+      scene.configureBoard(size);
+      syncLobbyPreviewPawn();
     });
   });
 
@@ -428,6 +471,8 @@ function initLobbyUI() {
       dom.localCountSelector.querySelectorAll('.seg-btn').forEach((b) => {
         b.classList.toggle('active', b === btn);
       });
+      scene.configureBoard(app.localPlayerCount > 4 ? 36 : 28);
+      syncLobbyPreviewPawn();
       renderLocalExtraInputs();
     });
   });
@@ -438,7 +483,7 @@ function initLobbyUI() {
     dom.btnCreateRoom.disabled = true;
     dom.btnCreateRoom.querySelector('span').textContent = 'Membuat Room...';
     try {
-      await mp.createRoom(app.profile);
+      await mp.createRoom(app.profile, app.onlineMaxPlayers);
       dom.onlineEntry.hidden = true;
       dom.onlineWaiting.hidden = false;
     } catch (err) {
@@ -479,7 +524,7 @@ function initLobbyUI() {
 
   dom.btnStartOnline.addEventListener('click', () => {
     if (!mp.isHost() || mp.lobbyPlayers.length < 2) return;
-    const initial = engine.startGame(mp.lobbyPlayers);
+    const initial = engine.startGame(mp.lobbyPlayers, mp.boardSize);
     mp.broadcastGameStart(initial);
     enterGameView(initial);
   });
@@ -497,7 +542,7 @@ function initLobbyUI() {
       },
     ];
 
-    const botNames = ['Bot Kenji', 'Bot Yuki'];
+    const botNames = ['Bot Kenji', 'Bot Yuki', 'Bot Sora', 'Bot Hana', 'Bot Ren', 'Bot Miku', 'Bot Taro'];
     for (let i = 0; i < app.soloBotCount; i++) {
       const animal = ANIMALS.find((a) => !usedAnimals.has(a.id)) || ANIMALS[(i + 1) % ANIMALS.length];
       const color = PLAYER_COLORS.find((c) => !usedColors.has(c.hex)) || PLAYER_COLORS[(i + 1) % PLAYER_COLORS.length];
@@ -512,7 +557,8 @@ function initLobbyUI() {
       });
     }
 
-    const initial = engine.startGame(players);
+    const boardSize = players.length > 4 ? 36 : 28;
+    const initial = engine.startGame(players, boardSize);
     enterGameView(initial);
   });
 
@@ -536,7 +582,8 @@ function initLobbyUI() {
         isBot: false,
       });
     }
-    const initial = engine.startGame(players);
+    const boardSize = players.length > 4 ? 36 : 28;
+    const initial = engine.startGame(players, boardSize);
     enterGameView(initial);
   });
 
@@ -588,7 +635,7 @@ function renderLocalExtraInputs() {
   }
 }
 
-function renderOnlineWaitingRoom(players, roomCode, myId, isHost) {
+function renderOnlineWaitingRoom(players, roomCode, myId, isHost, maxPlayers = 4, boardSize = 28) {
   dom.waitingRoomCode.textContent = roomCode || 'KUNI-0000';
   dom.waitingRoster.innerHTML = players
     .map(
@@ -607,17 +654,18 @@ function renderOnlineWaitingRoom(players, roomCode, myId, isHost) {
     )
     .join('');
 
-  dom.btnAddBotOnline.hidden = !(isHost && players.length < 3);
+  dom.btnAddBotOnline.hidden = !(isHost && players.length < maxPlayers);
   dom.btnStartOnline.hidden = !isHost;
   dom.btnStartOnline.disabled = players.length < 2;
 
+  const boardLabel = boardSize === 36 ? 'Papan Luas 36 Petak' : 'Papan 28 Petak';
   if (isHost) {
     dom.waitingStatusText.textContent =
       players.length < 2
-        ? 'Bagikan link atau kode ke 1–2 teman (atau tambah Bot AI) untuk mulai.'
-        : `${players.length}/3 pemain terhubung — siap dimulai!`;
+        ? `${boardLabel} · Bagikan link atau kode (maks. ${maxPlayers} pemain) untuk mulai.`
+        : `${players.length}/${maxPlayers} pemain terhubung (${boardLabel}) — siap dimulai!`;
   } else {
-    dom.waitingStatusText.textContent = `Terhubung (${players.length}/3 pemain). Menunggu Host memulai permainan...`;
+    dom.waitingStatusText.textContent = `Terhubung (${players.length}/${maxPlayers} · ${boardLabel}). Menunggu Host memulai...`;
   }
 }
 
@@ -647,6 +695,10 @@ function copyInviteLink(roomCode) {
 
 // ==================== GAME VIEW & EVENT PLAYBACK ====================
 
+function getActiveBoardTiles() {
+  return getBoardTiles(app.state?.boardSize || scene.boardSize || 28);
+}
+
 function enterGameView(initialState) {
   app.inGame = true;
   app.state = initialState;
@@ -662,6 +714,7 @@ function enterGameView(initialState) {
     dom.hudRoomChip.hidden = true;
   }
 
+  scene.configureBoard(initialState.boardSize || 28);
   scene.syncPlayers(initialState.players);
   scene.syncProperties(initialState.properties, initialState.players);
   scene.syncFreeParkingPot(initialState.freeParkingPot);
@@ -800,7 +853,7 @@ async function playEvent(event, snapshot) {
       if (buyer) setTimeout(() => sound.playAnimalVoice(buyer.animal, true), 180);
       scene.syncProperties(snapshot.properties, snapshot.players);
       scene.spawnCelebrationBurst(event.tileIndex, buyer?.color || '#FFC83D');
-      const tile = BOARD_TILES[event.tileIndex];
+      const tile = getActiveBoardTiles()[event.tileIndex];
       showToast(`Membeli ${tile?.name} (-$${event.price})`, 'positive');
       renderHUD();
       scheduleBotIfNeeded();
@@ -819,7 +872,7 @@ async function playEvent(event, snapshot) {
       const upgrader = snapshot.players.find((p) => p.id === event.playerId);
       scene.syncProperties(snapshot.properties, snapshot.players);
       scene.spawnCelebrationBurst(event.tileIndex, upgrader?.color || '#FFC83D');
-      const tile = BOARD_TILES[event.tileIndex];
+      const tile = getActiveBoardTiles()[event.tileIndex];
       const lbl = event.level === 4 ? 'Hotel' : `Rumah #${event.level}`;
       showToast(`Bangun ${lbl} di ${tile?.name}!`, 'amber');
       renderHUD();
@@ -854,7 +907,7 @@ async function playEvent(event, snapshot) {
     case 'POT_WON': {
       sound.playBuy();
       scene.syncFreeParkingPot(snapshot.freeParkingPot);
-      scene.spawnCelebrationBurst(14, '#FFC83D');
+      scene.spawnCelebrationBurst(getFreeParkingIndex(snapshot.boardSize), '#FFC83D');
       showToast(`Jackpot Parkir Bebas +$${event.amount}!`, 'positive');
       renderHUD();
       scheduleBotIfNeeded();
@@ -865,7 +918,7 @@ async function playEvent(event, snapshot) {
       dom.modalCard.hidden = true;
       sound.playJail();
       showToast('Langsung masuk Penjara!', 'negative');
-      await scene.animatePawnMove(event.playerId, [7], snapshot.players, {
+      await scene.animatePawnMove(event.playerId, [getJailIndex(snapshot.boardSize)], snapshot.players, {
         onStep: () => sound.playHop(0),
       });
       renderHUD();
@@ -1068,7 +1121,7 @@ function renderHUD() {
       const isTurn = active && p.id === active.id && st.phase !== 'GAME_OVER';
       const propCount = Object.values(st.properties).filter((pr) => pr.ownerId === p.id).length;
       return `
-        <div class="player-card ${isTurn ? 'active-turn' : ''} ${p.bankrupt ? 'bankrupt' : ''}">
+        <div class="player-card ${isTurn ? 'active-turn' : ''} ${p.bankrupt ? 'bankrupt' : ''}" data-focus-player="${p.id}" title="Klik untuk fokus kamera ke bidak ${escapeHtml(p.name)}">
           <div class="player-card-top">
             <div class="player-avatar-badge" style="background:${p.color}22; border-color:${p.color}">
               ${getAnimalSvg(p.animal)}
@@ -1098,6 +1151,15 @@ function renderHUD() {
       `;
     })
     .join('');
+
+  // Click any player card to immediately focus 3D camera onto their animal pawn!
+  dom.hudPlayersList.querySelectorAll('[data-focus-player]').forEach((card) => {
+    card.addEventListener('click', () => {
+      const pid = card.dataset.focusPlayer;
+      scene.focusOnPlayer(pid, true);
+      syncCameraButtonsUI('follow');
+    });
+  });
 
   dom.gameLogFeed.innerHTML = st.logs
     .map((entry) => `<div class="log-entry event-${entry.kind}">${escapeHtml(entry.text)}</div>`)
@@ -1150,7 +1212,7 @@ function renderHUD() {
 // ==================== MODALS & INSPECTOR ====================
 
 function openBuyModal(tileIndex) {
-  const tile = BOARD_TILES[tileIndex];
+  const tile = getActiveBoardTiles()[tileIndex];
   const active = app.state?.players[app.state.turnIndex];
   if (!tile || !active) return;
 
@@ -1244,7 +1306,8 @@ function renderPropsModal() {
 
   const owned = Object.entries(app.state.properties)
     .filter(([, prop]) => prop.ownerId === viewer.id)
-    .map(([idx, prop]) => ({ tile: BOARD_TILES[Number(idx)], prop }));
+    .map(([idx, prop]) => ({ tile: getActiveBoardTiles()[Number(idx)], prop }))
+    .filter((item) => Boolean(item.tile));
 
   if (owned.length === 0) {
     dom.propsListContainer.innerHTML = `
@@ -1312,7 +1375,7 @@ function renderPropsModal() {
 }
 
 function showTileInspector(tileIndex) {
-  const tile = BOARD_TILES[tileIndex];
+  const tile = getActiveBoardTiles()[tileIndex];
   if (!tile) return;
 
   const prop = app.state?.properties?.[tileIndex];
@@ -1400,18 +1463,19 @@ function getAnimalLabel(id) {
 }
 
 function computeRentFromSnapshot(snapshot, tileIndex) {
-  const tile = BOARD_TILES[tileIndex];
+  const tiles = getBoardTiles(snapshot.boardSize || 28);
+  const tile = tiles[tileIndex];
   const prop = snapshot.properties[tileIndex];
   if (!tile || !prop) return 0;
   if (tile.type === 'airport') {
-    const cnt = BOARD_TILES.filter(
+    const cnt = tiles.filter(
       (t) => t.type === 'airport' && snapshot.properties[t.index]?.ownerId === prop.ownerId
     ).length;
-    return tile.rents[Math.max(0, cnt - 1)] || tile.rents[0];
+    return tile.rents[Math.min(tile.rents.length - 1, Math.max(0, cnt - 1))] || tile.rents[0];
   }
   const base = tile.rents[prop.level] || tile.rents[0];
   if (prop.level === 0 && tile.group) {
-    const allOwned = BOARD_TILES.filter((t) => t.group === tile.group).every(
+    const allOwned = tiles.filter((t) => t.group === tile.group).every(
       (t) => snapshot.properties[t.index]?.ownerId === prop.ownerId
     );
     if (allOwned) return base * 2;
@@ -1428,6 +1492,19 @@ function escapeHtml(str) {
 }
 
 // ==================== BIND HUD BUTTONS ====================
+
+function syncCameraButtonsUI(mode) {
+  const names = { isometric: 'Isometrik', follow: 'Fokus Bidak', topdown: 'Atas' };
+  const label = names[mode] || mode;
+  dom.camModeLabel.textContent = label;
+  if (dom.menuCamVal) dom.menuCamVal.textContent = label;
+  const isFollow = mode === 'follow';
+  dom.btnFocusPawn?.classList.toggle('active-focus', isFollow);
+  dom.btnFocusPawn?.setAttribute('aria-pressed', String(isFollow));
+  if (dom.focusPawnLabel) {
+    dom.focusPawnLabel.textContent = isFollow ? 'Fokus Aktif' : 'Fokus Bidak';
+  }
+}
 
 function bindHudEvents() {
   dom.btnRollDice.addEventListener('click', () => dispatchAction('ROLL'));
@@ -1462,38 +1539,113 @@ function bindHudEvents() {
 
   dom.btnCloseInspector.addEventListener('click', () => { dom.tileInspector.hidden = true; });
 
-  dom.btnCamMode.addEventListener('click', () => {
+  const doCycleCamera = () => {
     const mode = scene.cycleCameraMode();
-    const names = { isometric: 'Isometrik', follow: 'Ikuti Bidak', topdown: 'Atas' };
-    dom.camModeLabel.textContent = names[mode] || mode;
-  });
+    syncCameraButtonsUI(mode);
+  };
 
-  // Graphics Quality Toggle (Auto-Lite on Android/Phones for 60fps!)
-  dom.graphicsModeLabel.textContent = scene.lowPowerMode ? 'Ringan' : 'HD';
-  dom.btnGraphicsMode.addEventListener('click', () => {
+  const doToggleFocusPawn = () => {
+    if (scene.cameraMode === 'follow' && !scene.userDraggingCamera) {
+      const mode = scene.setCameraMode('isometric');
+      syncCameraButtonsUI(mode);
+      showToast('Kamera: Papan Penuh', 'info');
+    } else {
+      const active = app.state?.players?.[app.state.turnIndex];
+      const targetId = active?.id || [...scene.pawns.keys()][0];
+      const mode = scene.focusOnPlayer(targetId, true);
+      syncCameraButtonsUI(mode);
+      showToast(`Fokus ke bidak ${active?.name || 'aktif'}!`, 'amber');
+    }
+  };
+
+  const doToggleGraphics = () => {
     const q = scene.toggleGraphicsQuality();
     const isLite = q === 'lite';
-    dom.graphicsModeLabel.textContent = isLite ? 'Ringan' : 'HD';
+    const lbl = isLite ? 'Ringan' : 'HD';
+    dom.graphicsModeLabel.textContent = lbl;
+    if (dom.menuGfxVal) dom.menuGfxVal.textContent = lbl;
     showToast(
-      isLite ? 'Mode Grafis Ringan aktif (Hemat baterai & anti-lag)' : 'Mode Grafis HD aktif',
+      isLite ? 'Mode Grafis Ringan aktif (Anti-lag HP)' : 'Mode Grafis HD aktif',
       'amber'
     );
-  });
+  };
 
-  // Start Chat/Log collapsed on mobile phones so 3D board stays 100% open!
-  if (window.innerWidth <= 900) {
-    dom.hudLogPanel.classList.add('collapsed');
-  }
-  dom.btnMobileChat?.addEventListener('click', () => {
-    dom.hudLogPanel.classList.toggle('collapsed');
-  });
-
-  dom.btnToggleSound.addEventListener('click', () => {
+  const doToggleSound = () => {
     app.soundOn = !app.soundOn;
     sound.setEnabled(app.soundOn);
     dom.iconSoundOn.hidden = !app.soundOn;
     dom.iconSoundOff.hidden = app.soundOn;
     dom.btnToggleSound.setAttribute('aria-pressed', String(app.soundOn));
+    if (dom.menuSoundVal) dom.menuSoundVal.textContent = app.soundOn ? 'Aktif' : 'Mati';
+  };
+
+  const closeMobileMenu = () => {
+    dom.mobileMenuPopover.hidden = true;
+    dom.btnMobileMenu?.setAttribute('aria-expanded', 'false');
+  };
+
+  dom.btnFocusPawn.addEventListener('click', () => {
+    closeMobileMenu();
+    doToggleFocusPawn();
+  });
+  dom.btnCamMode.addEventListener('click', doCycleCamera);
+
+  // Sync initial Graphics & Sound labels
+  const initGfx = scene.lowPowerMode ? 'Ringan' : 'HD';
+  dom.graphicsModeLabel.textContent = initGfx;
+  if (dom.menuGfxVal) dom.menuGfxVal.textContent = initGfx;
+  dom.btnGraphicsMode.addEventListener('click', doToggleGraphics);
+  dom.btnToggleSound.addEventListener('click', doToggleSound);
+
+  // Start Chat/Log collapsed on mobile phones so 3D board stays wide open!
+  if (window.innerWidth <= 900) {
+    dom.hudLogPanel.classList.add('collapsed');
+  }
+
+  // Mobile Quick Menu Popover wiring
+  dom.btnMobileMenu?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const willOpen = dom.mobileMenuPopover.hidden;
+    dom.mobileMenuPopover.hidden = !willOpen;
+    dom.btnMobileMenu.setAttribute('aria-expanded', String(willOpen));
+  });
+  document.addEventListener('click', (e) => {
+    if (
+      !dom.mobileMenuPopover.hidden &&
+      !dom.mobileMenuPopover.contains(e.target) &&
+      e.target !== dom.btnMobileMenu &&
+      !dom.btnMobileMenu?.contains(e.target)
+    ) {
+      closeMobileMenu();
+    }
+  });
+
+  dom.menuOpenChat?.addEventListener('click', () => {
+    closeMobileMenu();
+    dom.hudLogPanel.classList.toggle('collapsed');
+  });
+  dom.menuOpenChance?.addEventListener('click', () => {
+    closeMobileMenu();
+    openChanceDeckModal();
+  });
+  dom.menuCycleCam?.addEventListener('click', () => {
+    doCycleCamera();
+  });
+  dom.menuToggleGfx?.addEventListener('click', () => {
+    doToggleGraphics();
+  });
+  dom.menuToggleSound?.addEventListener('click', () => {
+    doToggleSound();
+  });
+  dom.menuOpenRules?.addEventListener('click', () => {
+    closeMobileMenu();
+    dom.modalRules.hidden = false;
+  });
+  dom.menuExitLobby?.addEventListener('click', () => {
+    closeMobileMenu();
+    if (confirm('Keluar dari permainan dan kembali ke Lobby?')) {
+      exitToLobby();
+    }
   });
 
   dom.btnToggleLog.addEventListener('click', () => {

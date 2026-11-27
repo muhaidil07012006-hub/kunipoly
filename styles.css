@@ -704,11 +704,36 @@ button, input, select {
   font-weight: 800;
 }
 
-/* Animal Selector */
+/* Animal Selector (8 Animals = neat 4x2 grid!) */
 .animal-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+}
+
+.segmented-control.four-col {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.local-extra-list {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
+  margin: 10px 0 14px;
+  max-height: 195px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.roster-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 210px;
+  overflow-y: auto;
 }
 
 .animal-option {
@@ -1120,6 +1145,64 @@ button, input, select {
   color: var(--accent-vermilion);
 }
 
+.icon-btn.active-focus {
+  background: var(--accent-vermilion);
+  border-color: var(--accent-vermilion);
+  color: #ffffff;
+}
+
+/* Mobile Quick Menu Popover */
+.mobile-menu-popover {
+  position: fixed;
+  top: calc(max(8px, env(safe-area-inset-top)) + 44px);
+  right: 8px;
+  z-index: 44;
+  width: 224px;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--surface-washi-solid);
+  border: 1.5px solid var(--border-strong);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  pointer-events: auto;
+  animation: fadeSlideUp 150ms var(--ease-out);
+}
+
+.menu-row-btn {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-ink);
+  font-size: 0.84rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  text-align: left;
+}
+
+.menu-row-btn:hover {
+  background: var(--surface-washi-soft);
+}
+
+.menu-row-btn strong {
+  font-size: 0.76rem;
+  color: var(--accent-vermilion);
+}
+
+.menu-row-btn.danger {
+  color: var(--accent-vermilion);
+  border-top: 1px solid var(--border-subtle);
+  margin-top: 4px;
+  padding-top: 10px;
+}
+
 /* Left Rail: Player Cards + On-Screen Kartu Kesempatan */
 .hud-left-rail {
   position: fixed;
@@ -1134,7 +1217,10 @@ button, input, select {
 .hud-players {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
+  max-height: calc(100vh - 285px);
+  overflow-y: auto;
+  padding-right: 2px;
 }
 
 .player-card {
@@ -1146,6 +1232,12 @@ button, input, select {
   border-left: 4px solid rgba(217, 68, 54, 0.25);
   backdrop-filter: blur(10px);
   box-shadow: var(--shadow-md);
+  cursor: pointer;
+  transition: transform 140ms ease, border-color 140ms ease;
+}
+
+.player-card:hover {
+  transform: translateY(-1px);
 }
 
 .player-card.active-turn {
@@ -2113,106 +2205,82 @@ button, input, select {
   }
 
   .hud-left-rail {
-    top: calc(max(8px, env(safe-area-inset-top)) + 48px);
+    top: calc(max(8px, env(safe-area-inset-top)) + 44px);
     left: 8px;
     right: 8px;
     width: auto;
-    gap: 6px;
+    gap: 0;
   }
 
   .hud-players {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-    gap: 6px;
+    display: flex;
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 5px;
+    max-height: none;
+    padding-bottom: 2px;
+    scrollbar-width: none;
   }
 
-  .player-card {
-    padding: 6px 8px;
-    border-radius: 12px;
-    border-left-width: 3px;
-  }
-
-  .player-card-top {
-    gap: 6px;
-  }
-
-  .player-avatar-badge {
-    width: 26px;
-    height: 26px;
-    border-radius: 8px;
-  }
-
-  .player-avatar-badge svg {
-    width: 17px;
-    height: 17px;
-  }
-
-  .player-name {
-    font-size: 0.76rem;
-  }
-
-  .turn-pill-mini {
+  .hud-players::-webkit-scrollbar {
     display: none;
   }
 
-  .player-sub {
+  .player-card {
+    flex: 1 0 102px;
+    max-width: 145px;
+    padding: 5px 7px;
+    border-radius: 11px;
+    border-left-width: 3px;
+    box-shadow: 0 4px 12px rgba(24, 38, 64, 0.12);
+  }
+
+  .player-card-top {
+    gap: 5px;
+  }
+
+  .player-avatar-badge {
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+    border-width: 1.5px;
+  }
+
+  .player-avatar-badge svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .player-name {
+    font-size: 0.72rem;
+  }
+
+  .turn-pill-mini,
+  .player-sub,
+  .player-props-count,
+  .player-status-badges {
     display: none;
   }
 
   .player-stats-row {
-    margin-top: 4px;
-    padding-top: 4px;
+    margin-top: 2px;
+    padding-top: 2px;
+    border-top: none;
   }
 
   .player-cash {
-    font-size: 0.84rem;
+    font-size: 0.78rem;
   }
 
-  .player-props-count {
-    font-size: 0.66rem;
-  }
-
-  /* Slim 1-line Kartu Kesempatan bar on mobile so 3D board stays unobstructed! */
+  /* Hide heavy Chance Card bar on phones so 80%+ of screen stays open for 3D board! (Accessible in Menu) */
   .chance-hud-card {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    padding: 6px 10px;
-    border-radius: 11px;
-    border-width: 1.5px;
-    gap: 8px;
-  }
-
-  .chance-hud-top {
-    flex-direction: row-reverse;
-    gap: 6px;
-  }
-
-  .chance-hud-eyebrow {
-    font-size: 0.64rem;
-  }
-
-  .chance-hud-stamp {
-    width: 20px;
-    height: 20px;
-    font-size: 0.72rem;
-  }
-
-  .chance-hud-title {
-    font-size: 0.76rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .chance-hud-desc {
     display: none;
   }
 
-  /* Mobile Chat/Log floats cleanly as a toggleable drawer (starts closed!) */
+  /* Mobile Chat/Log floats cleanly ONLY when opened from Menu! */
   .hud-log-panel {
     top: auto;
-    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 108px);
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 86px);
     right: 8px;
     left: 8px;
     width: auto;
@@ -2222,54 +2290,87 @@ button, input, select {
   }
 
   .hud-log-panel.collapsed {
-    opacity: 0;
-    pointer-events: none;
-    transform: translateY(14px);
+    display: none;
   }
 
   .mobile-only {
     display: inline-flex;
   }
 
-  /* Thumb-friendly Bottom Action Dock */
+  /* Ultra-slim, airy Mobile Bottom Dock (only status chip + 1 crisp button row!) */
   .hud-action-dock {
     bottom: max(8px, env(safe-area-inset-bottom));
     width: calc(100vw - 16px);
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 6px;
-    padding: 8px 10px;
-    border-radius: 16px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 5px 6px;
+    padding: 0;
+    border-radius: 0;
+    background: transparent !important;
+    border: none;
+    box-shadow: none;
   }
 
   .turn-status-pill {
+    grid-column: 1;
+    justify-self: start;
+    max-width: 100%;
+    min-width: 0;
     border-right: none;
-    padding-right: 0;
-    font-size: 0.78rem;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: rgba(255, 252, 245, 0.95);
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 4px 12px rgba(20, 30, 50, 0.14);
+    font-size: 0.74rem;
+    overflow: hidden;
+  }
+
+  .turn-status-pill span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .dice-readout {
+    grid-column: 2;
+    position: static;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: rgba(255, 252, 245, 0.95);
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 4px 12px rgba(20, 30, 50, 0.14);
   }
 
   .die-badge {
-    width: 24px;
-    height: 24px;
-    font-size: 0.8rem;
+    width: 22px;
+    height: 22px;
+    font-size: 0.76rem;
+    border-radius: 6px;
   }
 
   .dock-buttons {
+    grid-column: 1 / -1;
     width: 100%;
+    padding: 6px;
+    border-radius: 15px;
+    background: rgba(255, 252, 245, 0.96);
+    border: 1.5px solid rgba(255, 255, 255, 0.95);
+    box-shadow: var(--shadow-lg);
     justify-content: center;
     flex-wrap: nowrap;
     gap: 6px;
   }
 
   .dock-buttons .btn {
-    min-height: 44px;
-    padding: 8px 12px;
+    min-height: 42px;
+    padding: 7px 12px;
     font-size: 0.84rem;
   }
 
   .btn-roll,
   .btn-end {
-    flex: 1.5;
+    flex: 1.6;
     min-width: 0;
   }
 

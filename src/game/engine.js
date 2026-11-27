@@ -1,15 +1,15 @@
 // ==========================================================================
-// KuniPoly — Authoritative Monopoly Game Engine (2-3 Players + Smart AI)
+// KuniPoly — Authoritative Monopoly Game Engine (2-8 Players, 28 or 36 Tiles)
 // ==========================================================================
 
 import {
-  BOARD_TILES,
+  getBoardTiles,
+  getJailIndex,
+  getGroupTiles,
   COMMAND_CARDS,
   STARTING_CASH,
   START_PASS_BONUS,
   JAIL_BAIL,
-  JAIL_INDEX,
-  getGroupTiles,
 } from '../data/boardData.js';
 
 function shuffle(list) {
@@ -24,17 +24,18 @@ function shuffle(list) {
 export class MonopolyEngine {
   constructor({ onEvent } = {}) {
     this.onEvent = onEvent || (() => {});
-    this.state = this._createEmptyState();
+    this.state = this._createEmptyState(28);
     this.deckOrder = shuffle(COMMAND_CARDS.map((c) => c.id));
     this.deckCursor = 0;
   }
 
-  _createEmptyState() {
+  _createEmptyState(boardSize = 28) {
     return {
       started: false,
+      boardSize, // 28 (Standard 2-4P) or 36 (Mega 5-8P)
       winnerId: null,
       turnIndex: 0,
-      phase: 'WAIT_ROLL', // WAIT_ROLL | ANIMATING | AWAIT_BUY | AWAIT_CARD | POST_ACTION | GAME_OVER
+      phase: 'WAIT_ROLL',
       consecutiveDoubles: 0,
       canRollAgain: false,
       lastDice: null,
@@ -42,9 +43,13 @@ export class MonopolyEngine {
       pendingTileIndex: null,
       pendingCard: null,
       players: [],
-      properties: {}, // tileIndex -> { ownerId, level: 0..4 }
+      properties: {},
       logs: [],
     };
+  }
+
+  getTiles() {
+    return getBoardTiles(this.state.boardSize);
   }
 
   getSnapshot() {
@@ -63,14 +68,15 @@ export class MonopolyEngine {
     return this.state.players.find((p) => p.id === id) || null;
   }
 
-  startGame(playerConfigs) {
-    this.state = this._createEmptyState();
+  startGame(playerConfigs, boardSize = null) {
+    const resolvedSize = boardSize === 36 || playerConfigs.length > 4 ? 36 : 28;
+    this.state = this._createEmptyState(resolvedSize);
     this.state.started = true;
     this.state.players = playerConfigs.map((cfg, idx) => ({
       id: cfg.id || `p${idx + 1}`,
       name: (cfg.name || `Pemain ${idx + 1}`).trim(),
       animal: cfg.animal || 'neko',
-      color: cfg.color || '#E04F3E',
+      color: cfg.color || '#D94436',
       isBot: Boolean(cfg.isBot),
       cash: STARTING_CASH,
       position: 0,
@@ -82,7 +88,11 @@ export class MonopolyEngine {
     this.deckOrder = shuffle(COMMAND_CARDS.map((c) => c.id));
     this.deckCursor = 0;
 
-    this._log(`Permainan dimulai! Giliran pertama: ${this.state.players[0].name}.`, 'info');
+    const modeLabel = resolvedSize === 36 ? 'Papan Luas 36 Petak' : 'Papan Klasik 28 Petak';
+    this._log(
+      `Permainan dimulai (${playerConfigs.length} pemain · ${modeLabel})! Giliran pertama: ${this.state.players[0].name}.`,
+      'info'
+    );
     this._emit({ type: 'GAME_STARTED' });
     return this.getSnapshot();
   }
@@ -93,7 +103,7 @@ export class MonopolyEngine {
       text,
       kind,
     });
-    if (this.state.logs.length > 45) {
+    if (this.state.logs.length > 50) {
       this.state.logs.shift();
     }
   }
@@ -104,20 +114,21 @@ export class MonopolyEngine {
 
   ownsFullGroup(playerId, groupKey) {
     if (!groupKey) return false;
-    const groupTiles = getGroupTiles(groupKey);
+    const groupTiles = getGroupTiles(groupKey, this.state.boardSize);
     return groupTiles.every((t) => this.state.properties[t.index]?.ownerId === playerId);
   }
 
   computeRent(tileIndex) {
-    const tile = BOARD_TILES[tileIndex];
+    const tiles = this.getTiles();
+    const tile = tiles[tileIndex];
     const prop = this.state.properties[tileIndex];
     if (!tile || !prop || !prop.ownerId) return 0;
 
     if (tile.type === 'airport') {
-      const ownedAirports = BOARD_TILES.filter(
+      const ownedAirports = tiles.filter(
         (t) => t.type === 'airport' && this.state.properties[t.index]?.ownerId === prop.ownerId
       ).length;
-      return tile.rents[Math.max(0, ownedAirports - 1)] || tile.rents[0];
+      return tile.rents[Math.min(tile.rents.length - 1, Math.max(0, ownedAirports - 1))] || tile.rents[0];
     }
 
     if (tile.type === 'country') {
@@ -130,8 +141,6 @@ export class MonopolyEngine {
 
     return 0;
   }
-
-  // ==================== TURN ACTIONS ====================
 
   payJailBail(playerId) {
     const p = this.getActivePlayer();
@@ -166,6 +175,8 @@ export class MonopolyEngine {
     const p = this.getActivePlayer();
     if (!p || p.id !== playerId || this.state.phase !== 'WAIT_ROLL') return false;
 
+    const tiles = this.getTiles();
+    const jailIdx = getJailIndex(this.state.boardSize);
     const d1 = 1 + Math.floor(Math.random() * 6);
     const d2 = 1 + Math.floor(Math.random() * 6);
     const total = d1 + d2;
@@ -174,7 +185,6 @@ export class MonopolyEngine {
     this.state.lastDice = [d1, d2];
     this.state.canRollAgain = false;
 
-    // Handle Jail turn
     if (p.inJail) {
       if (isDouble) {
         p.inJail = false;
@@ -206,7 +216,6 @@ export class MonopolyEngine {
         }
       }
     } else {
-      // Check 3 consecutive doubles -> Jail
       if (isDouble) {
         this.state.consecutiveDoubles += 1;
         if (this.state.consecutiveDoubles >= 3) {
@@ -218,7 +227,7 @@ export class MonopolyEngine {
             playerId,
             d1,
             d2,
-            path: [JAIL_INDEX],
+            path: [jailIdx],
             wentToJailByDoubles: true,
           });
           return true;
@@ -229,12 +238,11 @@ export class MonopolyEngine {
       }
     }
 
-    // Build step-by-step path
     const path = [];
     let passedStart = false;
     let cur = p.position;
     for (let s = 1; s <= total; s++) {
-      cur = (cur + 1) % BOARD_TILES.length;
+      cur = (cur + 1) % tiles.length;
       path.push(cur);
       if (cur === 0 && s < total) passedStart = true;
     }
@@ -263,15 +271,13 @@ export class MonopolyEngine {
     return true;
   }
 
-  /**
-   * Called by the host/local controller once the 3D dice + hop animation finishes.
-   */
   resolveLanding() {
     if (this.state.phase !== 'ANIMATING') return;
     const p = this.getActivePlayer();
     if (!p || p.bankrupt) return;
 
-    const tile = BOARD_TILES[p.position];
+    const tiles = this.getTiles();
+    const tile = tiles[p.position];
 
     if (tile.type === 'country' || tile.type === 'airport') {
       const prop = this.state.properties[tile.index];
@@ -354,7 +360,6 @@ export class MonopolyEngine {
       return;
     }
 
-    // START or Jail (just visiting)
     this.state.phase = 'POST_ACTION';
     this._emit({ type: 'LAND_SETTLED', playerId: p.id, tileIndex: tile.index });
   }
@@ -374,6 +379,7 @@ export class MonopolyEngine {
       return false;
     }
 
+    const tiles = this.getTiles();
     const card = this.state.pendingCard;
     this.state.pendingCard = null;
     const eff = card.effect;
@@ -460,24 +466,28 @@ export class MonopolyEngine {
       return true;
     }
 
-    // Movement cards: moveTo, moveSteps, nearestAirport
+    // Movement cards (work identically on 28 and 36 tile boards!)
     let target = p.position;
     let path = [];
     let passedStart = false;
 
-    if (eff.type === 'moveTo') {
-      target = eff.target;
+    if (eff.type === 'moveToCode' || eff.type === 'moveTo') {
+      const found =
+        eff.type === 'moveToCode'
+          ? tiles.findIndex((t) => t.code === eff.code)
+          : eff.target;
+      target = found >= 0 ? found : 0;
       let cur = p.position;
       while (cur !== target) {
-        cur = (cur + 1) % BOARD_TILES.length;
+        cur = (cur + 1) % tiles.length;
         path.push(cur);
         if (cur === 0 && eff.collectStart) passedStart = true;
       }
     } else if (eff.type === 'nearestAirport') {
-      const airports = BOARD_TILES.filter((t) => t.type === 'airport').map((t) => t.index);
+      const airports = tiles.filter((t) => t.type === 'airport').map((t) => t.index);
       let cur = p.position;
       while (!airports.includes(cur)) {
-        cur = (cur + 1) % BOARD_TILES.length;
+        cur = (cur + 1) % tiles.length;
         path.push(cur);
         if (cur === 0) passedStart = true;
       }
@@ -487,7 +497,7 @@ export class MonopolyEngine {
       const dir = steps >= 0 ? 1 : -1;
       let cur = p.position;
       for (let i = 0; i < Math.abs(steps); i++) {
-        cur = (cur + dir + BOARD_TILES.length) % BOARD_TILES.length;
+        cur = (cur + dir + tiles.length) % tiles.length;
         path.push(cur);
         if (dir > 0 && cur === 0) passedStart = true;
       }
@@ -514,7 +524,7 @@ export class MonopolyEngine {
     const p = this.getActivePlayer();
     if (!p || p.id !== playerId || this.state.phase !== 'AWAIT_BUY') return false;
     const tileIndex = this.state.pendingTileIndex;
-    const tile = BOARD_TILES[tileIndex];
+    const tile = this.getTiles()[tileIndex];
     if (!tile || p.cash < tile.price) return false;
 
     p.cash -= tile.price;
@@ -530,7 +540,7 @@ export class MonopolyEngine {
   skipBuy(playerId) {
     const p = this.getActivePlayer();
     if (!p || p.id !== playerId || this.state.phase !== 'AWAIT_BUY') return false;
-    const tile = BOARD_TILES[this.state.pendingTileIndex];
+    const tile = this.getTiles()[this.state.pendingTileIndex];
     this.state.pendingTileIndex = null;
     this.state.phase = 'POST_ACTION';
     this._log(`${p.name} melewatkan pembelian ${tile?.name || 'properti'}.`, 'info');
@@ -543,7 +553,7 @@ export class MonopolyEngine {
     if (!p || p.id !== playerId) return false;
     if (this.state.phase !== 'WAIT_ROLL' && this.state.phase !== 'POST_ACTION') return false;
 
-    const tile = BOARD_TILES[tileIndex];
+    const tile = this.getTiles()[tileIndex];
     const prop = this.state.properties[tileIndex];
     if (!tile || tile.type !== 'country' || !prop || prop.ownerId !== p.id) return false;
     if (prop.level >= 4 || p.cash < tile.houseCost) return false;
@@ -568,7 +578,6 @@ export class MonopolyEngine {
 
     if (this._checkVictory()) return true;
 
-    // Extra turn for doubles!
     if (this.state.canRollAgain && !p.inJail && !p.bankrupt) {
       this.state.canRollAgain = false;
       this.state.phase = 'WAIT_ROLL';
@@ -603,10 +612,8 @@ export class MonopolyEngine {
     this._emit({ type: 'CHAT', senderName, text: clean });
   }
 
-  // ==================== INTERNAL HELPERS ====================
-
   _sendToJail(player, reason) {
-    player.position = JAIL_INDEX;
+    player.position = getJailIndex(this.state.boardSize);
     player.inJail = true;
     player.jailTurns = 0;
     this.state.canRollAgain = false;
@@ -621,15 +628,14 @@ export class MonopolyEngine {
       return;
     }
 
-    // Attempt auto-liquidation of houses/properties at 50% value to survive
+    const tiles = this.getTiles();
     const ownedIndices = Object.keys(this.state.properties)
       .map(Number)
       .filter((idx) => this.state.properties[idx]?.ownerId === payer.id);
 
-    // First sell buildings
     for (const idx of ownedIndices) {
       const prop = this.state.properties[idx];
-      const tile = BOARD_TILES[idx];
+      const tile = tiles[idx];
       while (prop.level > 0 && payer.cash < amount) {
         prop.level -= 1;
         const refund = Math.floor(tile.houseCost * 0.5);
@@ -638,10 +644,9 @@ export class MonopolyEngine {
       }
     }
 
-    // Next sell properties if still short
     for (const idx of ownedIndices) {
       if (payer.cash >= amount) break;
-      const tile = BOARD_TILES[idx];
+      const tile = tiles[idx];
       const refund = Math.floor(tile.price * 0.5);
       delete this.state.properties[idx];
       payer.cash += refund;
@@ -653,7 +658,6 @@ export class MonopolyEngine {
       if (recipient) recipient.cash += amount;
       if (toPot) this.state.freeParkingPot += amount;
     } else {
-      // Bankrupt!
       const remaining = Math.max(0, payer.cash);
       payer.cash = 0;
       payer.bankrupt = true;
@@ -681,14 +685,16 @@ export class MonopolyEngine {
     return false;
   }
 
-  // ==================== BOT AI HELPER ====================
-
-  /**
-   * Computes a sensible next move for an AI bot based on current state.
-   */
   decideBotAction() {
     const p = this.getActivePlayer();
-    if (!p || !p.isBot || p.bankrupt) return null;
+    if (!p || !p.isBot || this.state.phase === 'GAME_OVER') return null;
+
+    if (p.bankrupt) {
+      if (this.state.phase === 'POST_ACTION') return { action: 'END_TURN' };
+      return null;
+    }
+
+    const tiles = this.getTiles();
 
     if (this.state.phase === 'WAIT_ROLL') {
       if (p.inJail) {
@@ -699,13 +705,9 @@ export class MonopolyEngine {
     }
 
     if (this.state.phase === 'AWAIT_BUY') {
-      const tile = BOARD_TILES[this.state.pendingTileIndex];
-      if (tile && p.cash - tile.price >= 120) {
-        return { action: 'BUY' };
-      }
-      if (tile && p.cash >= tile.price && Math.random() < 0.6) {
-        return { action: 'BUY' };
-      }
+      const tile = tiles[this.state.pendingTileIndex];
+      if (tile && p.cash - tile.price >= 120) return { action: 'BUY' };
+      if (tile && p.cash >= tile.price && Math.random() < 0.6) return { action: 'BUY' };
       return { action: 'SKIP_BUY' };
     }
 
@@ -714,12 +716,12 @@ export class MonopolyEngine {
     }
 
     if (this.state.phase === 'POST_ACTION') {
-      // Consider upgrading one owned country if cash cushion is healthy
       const upgradable = Object.entries(this.state.properties)
-        .map(([idx, prop]) => ({ idx: Number(idx), prop, tile: BOARD_TILES[Number(idx)] }))
+        .map(([idx, prop]) => ({ idx: Number(idx), prop, tile: tiles[Number(idx)] }))
         .filter(
           (item) =>
             item.prop.ownerId === p.id &&
+            item.tile &&
             item.tile.type === 'country' &&
             item.prop.level < 4 &&
             p.cash - item.tile.houseCost >= 260

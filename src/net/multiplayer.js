@@ -1,6 +1,6 @@
 // ==========================================================================
-// KuniPoly — Host-Authoritative WebRTC Multiplayer via PeerJS (GitHub Pages Ready)
-// Supports 2-3 players via short Room Code (KUNI-XXXX) or ?room= invite link
+// KuniPoly — Host-Authoritative WebRTC Multiplayer via PeerJS
+// Supports 2-4 Players (Standard 28 Tiles) AND 2-8 Players (Mega 36 Tiles)!
 // ==========================================================================
 
 import { PLAYER_COLORS, ANIMALS } from '../data/boardData.js';
@@ -26,17 +26,16 @@ function roomCodeToPeerId(code) {
 
 export class MultiplayerManager {
   constructor(callbacks = {}) {
-    this.callbacks = callbacks; // onLobbyUpdate, onGameStart, onSync, onError, onDisconnected
+    this.callbacks = callbacks;
     this.peer = null;
     this.role = null; // 'host' | 'guest'
     this.roomCode = null;
     this.myPlayerId = null;
+    this.maxPlayers = 4; // 4 (28 tiles) or 8 (36 tiles)
+    this.boardSize = 28;
 
-    // Host-only state
-    this.connections = new Map(); // playerId -> DataConnection
+    this.connections = new Map();
     this.lobbyPlayers = [];
-
-    // Guest-only state
     this.hostConn = null;
   }
 
@@ -67,9 +66,17 @@ export class MultiplayerManager {
     this.lobbyPlayers = [];
   }
 
+  _nextFreePlayerId() {
+    const used = new Set(this.lobbyPlayers.map((p) => p.id));
+    for (let i = 2; i <= this.maxPlayers; i++) {
+      if (!used.has(`p${i}`)) return `p${i}`;
+    }
+    return `p${this.lobbyPlayers.length + 1}`;
+  }
+
   // ==================== HOST ====================
 
-  createRoom(hostProfile) {
+  createRoom(hostProfile, maxPlayers = 4) {
     return new Promise((resolve, reject) => {
       if (typeof window.Peer !== 'function') {
         reject(new Error('PeerJS belum termuat. Cek koneksi internet kamu.'));
@@ -77,6 +84,10 @@ export class MultiplayerManager {
       }
 
       this.destroy();
+      const cap = maxPlayers >= 8 ? 8 : 4;
+      this.maxPlayers = cap;
+      this.boardSize = cap >= 8 ? 36 : 28;
+
       const code = generateRoomCode();
       const peerId = roomCodeToPeerId(code);
       this.role = 'host';
@@ -103,8 +114,15 @@ export class MultiplayerManager {
 
       peer.on('open', () => {
         clearTimeout(timeout);
-        this.callbacks.onLobbyUpdate?.(this.lobbyPlayers, this.roomCode, this.myPlayerId, true);
-        resolve({ roomCode: this.roomCode, playerId: this.myPlayerId });
+        this.callbacks.onLobbyUpdate?.(
+          this.lobbyPlayers,
+          this.roomCode,
+          this.myPlayerId,
+          true,
+          this.maxPlayers,
+          this.boardSize
+        );
+        resolve({ roomCode: this.roomCode, playerId: this.myPlayerId, maxPlayers: this.maxPlayers });
       });
 
       peer.on('connection', (conn) => this._handleIncomingGuest(conn));
@@ -126,17 +144,18 @@ export class MultiplayerManager {
       if (!msg || typeof msg !== 'object') return;
 
       if (msg.type === 'HELLO') {
-        if (this.lobbyPlayers.length >= 3) {
-          conn.send({ type: 'REJECT', reason: 'Room sudah penuh (maksimal 3 pemain).' });
+        if (this.lobbyPlayers.length >= this.maxPlayers) {
+          conn.send({
+            type: 'REJECT',
+            reason: `Room sudah penuh (maksimal ${this.maxPlayers} pemain).`,
+          });
           setTimeout(() => conn.close(), 250);
           return;
         }
 
-        const usedIds = new Set(this.lobbyPlayers.map((p) => p.id));
-        const assignedId = !usedIds.has('p2') ? 'p2' : 'p3';
-
+        const assignedId = this._nextFreePlayerId();
         const usedColors = new Set(this.lobbyPlayers.map((p) => p.color));
-        let chosenColor = msg.profile?.color || PLAYER_COLORS[1].hex;
+        let chosenColor = msg.profile?.color || PLAYER_COLORS[this.lobbyPlayers.length % PLAYER_COLORS.length].hex;
         if (usedColors.has(chosenColor)) {
           const free = PLAYER_COLORS.find((c) => !usedColors.has(c.hex));
           if (free) chosenColor = free.hex;
@@ -158,6 +177,8 @@ export class MultiplayerManager {
           type: 'WELCOME',
           yourId: assignedId,
           roomCode: this.roomCode,
+          maxPlayers: this.maxPlayers,
+          boardSize: this.boardSize,
           lobbyPlayers: this.lobbyPlayers,
         });
         this._broadcastLobby();
@@ -207,13 +228,16 @@ export class MultiplayerManager {
   }
 
   addBotToOnlineLobby() {
-    if (this.role !== 'host' || this.lobbyPlayers.length >= 3) return;
-    const usedIds = new Set(this.lobbyPlayers.map((p) => p.id));
-    const botId = !usedIds.has('p2') ? 'p2' : 'p3';
+    if (this.role !== 'host' || this.lobbyPlayers.length >= this.maxPlayers) return;
+    const botId = this._nextFreePlayerId();
     const usedColors = new Set(this.lobbyPlayers.map((p) => p.color));
     const usedAnimals = new Set(this.lobbyPlayers.map((p) => p.animal));
-    const freeColor = PLAYER_COLORS.find((c) => !usedColors.has(c.hex)) || PLAYER_COLORS[2];
-    const freeAnimal = ANIMALS.find((a) => !usedAnimals.has(a.id)) || ANIMALS[3];
+    const freeColor =
+      PLAYER_COLORS.find((c) => !usedColors.has(c.hex)) ||
+      PLAYER_COLORS[this.lobbyPlayers.length % PLAYER_COLORS.length];
+    const freeAnimal =
+      ANIMALS.find((a) => !usedAnimals.has(a.id)) ||
+      ANIMALS[this.lobbyPlayers.length % ANIMALS.length];
 
     this.lobbyPlayers.push({
       id: botId,
@@ -227,8 +251,20 @@ export class MultiplayerManager {
   }
 
   _broadcastLobby() {
-    this.callbacks.onLobbyUpdate?.(this.lobbyPlayers, this.roomCode, this.myPlayerId, true);
-    this.broadcast({ type: 'LOBBY_UPDATE', lobbyPlayers: this.lobbyPlayers });
+    this.callbacks.onLobbyUpdate?.(
+      this.lobbyPlayers,
+      this.roomCode,
+      this.myPlayerId,
+      true,
+      this.maxPlayers,
+      this.boardSize
+    );
+    this.broadcast({
+      type: 'LOBBY_UPDATE',
+      lobbyPlayers: this.lobbyPlayers,
+      maxPlayers: this.maxPlayers,
+      boardSize: this.boardSize,
+    });
   }
 
   broadcast(packet) {
@@ -303,8 +339,17 @@ export class MultiplayerManager {
             clearTimeout(timeout);
             this.myPlayerId = msg.yourId;
             this.roomCode = msg.roomCode;
+            this.maxPlayers = msg.maxPlayers || 4;
+            this.boardSize = msg.boardSize || 28;
             this.lobbyPlayers = msg.lobbyPlayers || [];
-            this.callbacks.onLobbyUpdate?.(this.lobbyPlayers, this.roomCode, this.myPlayerId, false);
+            this.callbacks.onLobbyUpdate?.(
+              this.lobbyPlayers,
+              this.roomCode,
+              this.myPlayerId,
+              false,
+              this.maxPlayers,
+              this.boardSize
+            );
             if (!settled) {
               settled = true;
               resolve({ roomCode: this.roomCode, playerId: this.myPlayerId });
@@ -314,7 +359,16 @@ export class MultiplayerManager {
 
           if (msg.type === 'LOBBY_UPDATE') {
             this.lobbyPlayers = msg.lobbyPlayers || [];
-            this.callbacks.onLobbyUpdate?.(this.lobbyPlayers, this.roomCode, this.myPlayerId, false);
+            if (msg.maxPlayers) this.maxPlayers = msg.maxPlayers;
+            if (msg.boardSize) this.boardSize = msg.boardSize;
+            this.callbacks.onLobbyUpdate?.(
+              this.lobbyPlayers,
+              this.roomCode,
+              this.myPlayerId,
+              false,
+              this.maxPlayers,
+              this.boardSize
+            );
             return;
           }
 

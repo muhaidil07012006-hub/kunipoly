@@ -419,6 +419,146 @@ export function drawCapitalIllustration(ctx, code, capitalName, x, y, w, h) {
       break;
     }
 
+    case 'MY': {
+      // KUALA LUMPUR — Iconic Petronas Twin Towers + Skybridge!
+      sky('#348CE0', '#FFD89E');
+      ctx.fillStyle = '#33854F';
+      ctx.fillRect(0, h * 0.78, w, h * 0.22);
+      ctx.fillStyle = '#D9E8F5';
+      // Left & Right Twin Towers
+      [0.31, 0.59].forEach((tx) => {
+        ctx.fillRect(w * tx, h * 0.28, w * 0.1, h * 0.52);
+        ctx.fillRect(w * (tx + 0.02), h * 0.18, w * 0.06, h * 0.12);
+        ctx.fillRect(w * (tx + 0.043), h * 0.07, 3, h * 0.12);
+      });
+      // Famous Skybridge connecting both towers
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(w * 0.4, h * 0.48, w * 0.2, 6);
+      break;
+    }
+
+    case 'VN': {
+      // HANOI — Hoan Kiem Lake & Iconic Red Bridge + Turtle Tower
+      sky('#489CE3', '#FFE0B0');
+      ctx.fillStyle = '#1E7E9C';
+      ctx.fillRect(0, h * 0.68, w, h * 0.32);
+      // Green islet
+      ctx.fillStyle = '#3F8E4D';
+      ctx.beginPath(); ctx.ellipse(w * 0.52, h * 0.72, w * 0.22, h * 0.09, 0, 0, Math.PI * 2); ctx.fill();
+      // Turtle Tower (Thap Rua)
+      ctx.fillStyle = '#E5D3A8';
+      ctx.fillRect(w * 0.42, h * 0.42, w * 0.2, h * 0.3);
+      ctx.fillStyle = '#B84A32';
+      ctx.fillRect(w * 0.39, h * 0.4, w * 0.26, 6);
+      ctx.fillRect(w * 0.43, h * 0.28, w * 0.18, 6);
+      // Curved red Huc bridge
+      ctx.strokeStyle = '#D93B2B';
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(w * 0.08, h * 0.78); ctx.quadraticCurveTo(w * 0.26, h * 0.56, w * 0.42, h * 0.74); ctx.stroke();
+      break;
+    }
+
+    case 'GR': {
+      // ATHENA — Parthenon Acropolis on sunlit rocky hill
+      sky('#2E84DB', '#BCE6FF');
+      ctx.fillStyle = '#A89476';
+      ctx.beginPath(); ctx.moveTo(0, h); ctx.lineTo(w * 0.18, h * 0.64); ctx.lineTo(w * 0.84, h * 0.64); ctx.lineTo(w, h); ctx.fill();
+      // White Marble Parthenon
+      ctx.fillStyle = '#FFFDF5';
+      ctx.fillRect(w * 0.22, h * 0.58, w * 0.56, 8);
+      for (let i = 0; i < 6; i++) {
+        ctx.fillRect(w * (0.25 + i * 0.095), h * 0.32, 7, h * 0.27);
+      }
+      ctx.beginPath();
+      ctx.moveTo(w * 0.18, h * 0.33);
+      ctx.lineTo(w * 0.5, h * 0.16);
+      ctx.lineTo(w * 0.82, h * 0.33);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    }
+
+    case 'ES': {
+      // MADRID — Royal Palace (Palacio Real) + Plaza Dome
+      sky('#3B8EE0', '#FFD796');
+      ctx.fillStyle = '#D9C4A0';
+      ctx.fillRect(0, h * 0.78, w, h * 0.22);
+      ctx.fillStyle = '#FAF5E8';
+      ctx.fillRect(w * 0.12, h * 0.42, w * 0.76, h * 0.38);
+      ctx.fillStyle = '#31445C';
+      ctx.beginPath(); ctx.arc(w * 0.5, h * 0.42, 18, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = '#D94B3A';
+      ctx.fillRect(w * 0.1, h * 0.39, w * 0.8, 6);
+      ctx.fillStyle = '#526A85';
+      for (let i = 0; i < 7; i++) {
+        ctx.fillRect(w * (0.17 + i * 0.1), h * 0.52, 7, 14);
+      }
+      break;
+    }
+
+    case 'MX': {
+      // MEXICO CITY — Angel of Independence Golden Column
+      sky('#3A88DB', '#FFCE96');
+      ctx.fillStyle = '#3E8C54';
+      ctx.fillRect(0, h * 0.78, w, h * 0.22);
+      // City buildings
+      ctx.fillStyle = '#536A85';
+      ctx.fillRect(w * 0.1, h * 0.5, w * 0.14, h * 0.3);
+      ctx.fillRect(w * 0.76, h * 0.46, w * 0.14, h * 0.34);
+      // Tall white monument column + Golden Winged Angel
+      ctx.fillStyle = '#F7F5EE';
+      ctx.fillRect(w * 0.41, h * 0.68, w * 0.18, h * 0.12);
+      ctx.fillRect(w * 0.465, h * 0.24, w * 0.07, h * 0.45);
+      ctx.fillStyle = '#F5B826';
+      ctx.beginPath(); ctx.arc(w * 0.5, h * 0.18, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(w * 0.38, h * 0.14); ctx.lineTo(w * 0.5, h * 0.2); ctx.lineTo(w * 0.62, h * 0.14); ctx.strokeStyle = '#F5B826'; ctx.lineWidth = 4; ctx.stroke();
+      break;
+    }
+
+    case 'AR': {
+      // BUENOS AIRES — Iconic Obelisco & Colorful La Boca Accent
+      sky('#4EA6EC', '#DCEEFF');
+      ctx.fillStyle = '#4B596E';
+      ctx.fillRect(0, h * 0.78, w, h * 0.22);
+      // Colorful buildings flanking Obelisk
+      ctx.fillStyle = '#E04B3A'; ctx.fillRect(w * 0.1, h * 0.52, w * 0.18, h * 0.28);
+      ctx.fillStyle = '#F2C14E'; ctx.fillRect(w * 0.72, h * 0.5, w * 0.18, h * 0.3);
+      // Tall White Obelisco
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.moveTo(w * 0.45, h * 0.8);
+      ctx.lineTo(w * 0.475, h * 0.14);
+      ctx.lineTo(w * 0.5, h * 0.07);
+      ctx.lineTo(w * 0.525, h * 0.14);
+      ctx.lineTo(w * 0.55, h * 0.8);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    }
+
+    case 'SA': {
+      // RIYADH — Iconic Kingdom Centre Skybridge Tower!
+      sky('#487CD4', '#FFC88A');
+      ctx.fillStyle = '#D9A760';
+      ctx.fillRect(0, h * 0.78, w, h * 0.22);
+      ctx.fillStyle = '#DCEBF7';
+      ctx.beginPath();
+      ctx.moveTo(w * 0.36, h * 0.8);
+      ctx.lineTo(w * 0.41, h * 0.12);
+      ctx.lineTo(w * 0.59, h * 0.12);
+      ctx.lineTo(w * 0.64, h * 0.8);
+      ctx.closePath();
+      ctx.fill();
+      // Iconic Inverted Arch Cutout at the top!
+      ctx.fillStyle = '#487CD4';
+      ctx.beginPath();
+      ctx.arc(w * 0.5, h * 0.2, 16, 0, Math.PI);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(w * 0.41, h * 0.15, w * 0.18, 5);
+      break;
+    }
+
     case 'AE':
     default: {
       // ABU DHABI — Sheikh Zayed Grand Mosque

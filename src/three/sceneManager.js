@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { BOARD_TILES } from '../data/boardData.js';
+import { getBoardTiles, getJailIndex, getFreeParkingIndex } from '../data/boardData.js';
 import {
   createAnimalPawn,
   animateLivingAnimal,
@@ -41,24 +41,34 @@ import {
   createSkyscraperFacadeTexture,
 } from './environmentTextures.js';
 
-const TILE_SIZE = 2.05;
-const GRID_N = 8;
-const BOARD_SPAN = GRID_N * TILE_SIZE;
-const BOARD_HALF = BOARD_SPAN / 2;
+const BASE_BOARD_SPAN = 16.4;
+const BASE_BOARD_HALF = BASE_BOARD_SPAN / 2;
 const TILE_TOP_Y = 0.10; // Exact clean elevation of tile top surface
 
-function tileIndexToGrid(index) {
-  const i = ((index % 28) + 28) % 28;
-  if (i <= 7) return { col: 7 - i, row: 7, rotY: 0 };
-  if (i <= 14) return { col: 0, row: 7 - (i - 7), rotY: -Math.PI / 2 };
-  if (i <= 21) return { col: i - 14, row: 0, rotY: Math.PI };
-  return { col: 7, row: i - 21, rotY: Math.PI / 2 };
-}
-
-function tileIndexToWorld(index) {
-  const { col, row, rotY } = tileIndexToGrid(index);
-  const x = (col - (GRID_N - 1) / 2) * TILE_SIZE;
-  const z = (row - (GRID_N - 1) / 2) * TILE_SIZE;
+function computeGridLayout(index, gridN, tileSize) {
+  const side = gridN - 1;
+  const total = side * 4;
+  const i = ((index % total) + total) % total;
+  let col, row, rotY;
+  if (i <= side) {
+    col = side - i;
+    row = side;
+    rotY = 0;
+  } else if (i <= side * 2) {
+    col = 0;
+    row = side - (i - side);
+    rotY = -Math.PI / 2;
+  } else if (i <= side * 3) {
+    col = i - side * 2;
+    row = 0;
+    rotY = Math.PI;
+  } else {
+    col = side;
+    row = i - side * 3;
+    rotY = Math.PI / 2;
+  }
+  const x = (col - (gridN - 1) / 2) * tileSize;
+  const z = (row - (gridN - 1) / 2) * tileSize;
   return { x, z, rotY };
 }
 
@@ -165,9 +175,20 @@ export class SceneManager {
     this.controls.maxDistance = aspect < 0.9 ? 46 : 38;
     this.controls.target.set(0, 0, 0);
 
-    this.cameraMode = 'isometric';
+    this.cameraMode = 'isometric'; // 'isometric' | 'follow' | 'topdown'
     this.cameraGoalPos = null;
     this.cameraGoalTarget = new THREE.Vector3(0, 0, 0);
+    this.focusedPlayerId = null;
+    this.userDraggingCamera = false;
+
+    this.boardSize = 28; // 28 (8x8) or 36 (10x10 Mega Board)
+    this.gridN = 8;
+    this.tileSize = 2.05;
+    this.boardSpan = this.gridN * this.tileSize;
+    this.boardRootGroup = new THREE.Group();
+    this.scene.add(this.boardRootGroup);
+    this.courtyardPlatformGroup = new THREE.Group();
+    this.scene.add(this.courtyardPlatformGroup);
 
     this.tileMeshes = [];
     this.tileExtras = new Map();
@@ -497,43 +518,40 @@ export class SceneManager {
     pondWater.receiveShadow = true;
     this.scene.add(pondWater);
 
-    // 4. REAL Grounded Courtyard Platform Holding the Board (Stone Base + Hinoki Engawa Deck!)
-    // Solid Stone Retaining Island (Ishigaki) rising out of the Koi Pond
+    // 4. REAL Grounded Courtyard Platform Holding the Board (scales smoothly for 36-tile Mega Board!)
     const stoneIsland = new THREE.Mesh(
-      new THREE.BoxGeometry(BOARD_SPAN + 5.6, 0.72, BOARD_SPAN + 5.6),
+      new THREE.BoxGeometry(BASE_BOARD_SPAN + 5.6, 0.72, BASE_BOARD_SPAN + 5.6),
       stonePaveMat
     );
     stoneIsland.position.y = -1.48;
     stoneIsland.receiveShadow = true;
     stoneIsland.castShadow = true;
-    this.scene.add(stoneIsland);
+    this.courtyardPlatformGroup.add(stoneIsland);
 
-    // Raised Hinoki Wooden Veranda Deck (Engawa) resting cleanly atop the stone terrace
     const woodDeck = new THREE.Mesh(
-      new THREE.BoxGeometry(BOARD_SPAN + 3.2, 0.34, BOARD_SPAN + 3.2),
+      new THREE.BoxGeometry(BASE_BOARD_SPAN + 3.2, 0.34, BASE_BOARD_SPAN + 3.2),
       hinokiMat
     );
     woodDeck.position.y = -0.96;
     woodDeck.receiveShadow = true;
     woodDeck.castShadow = true;
-    this.scene.add(woodDeck);
+    this.courtyardPlatformGroup.add(woodDeck);
 
-    // Dark cedar beam border around the Hinoki veranda
     const deckRimMat = darkTimberMat;
-    const deckHalf = (BOARD_SPAN + 3.2) / 2;
+    const deckHalf = (BASE_BOARD_SPAN + 3.2) / 2;
     [
-      [0, deckHalf, BOARD_SPAN + 3.4, 0.22],
-      [0, -deckHalf, BOARD_SPAN + 3.4, 0.22],
-      [deckHalf, 0, 0.22, BOARD_SPAN + 3.4],
-      [-deckHalf, 0, 0.22, BOARD_SPAN + 3.4],
+      [0, deckHalf, BASE_BOARD_SPAN + 3.4, 0.22],
+      [0, -deckHalf, BASE_BOARD_SPAN + 3.4, 0.22],
+      [deckHalf, 0, 0.22, BASE_BOARD_SPAN + 3.4],
+      [-deckHalf, 0, 0.22, BASE_BOARD_SPAN + 3.4],
     ].forEach(([rx, rz, rw, rd]) => {
       const beam = new THREE.Mesh(new THREE.BoxGeometry(rw, 0.38, rd), deckRimMat);
       beam.position.set(rx, -0.96, rz);
-      this.scene.add(beam);
+      this.courtyardPlatformGroup.add(beam);
     });
 
-    // 5. GROUNDED Stone Toro Lanterns at the 4 Stone Courtyard Corners (STANDING ON SOLID STONE!)
-    const lanternCorner = BOARD_HALF + 2.15;
+    // 5. GROUNDED Stone Toro Lanterns at the 4 Stone Courtyard Corners
+    const lanternCorner = BASE_BOARD_HALF + 2.15;
     [
       [-lanternCorner, -lanternCorner],
       [lanternCorner, -lanternCorner],
@@ -541,13 +559,13 @@ export class SceneManager {
       [lanternCorner, lanternCorner],
     ].forEach(([lx, lz], idx) => {
       const toro = this._createStoneToroLantern(stoneRockMat, lanternGlowMat);
-      toro.position.set(lx, -1.12, lz); // Stands squarely on top of stoneIsland (y = -1.12)!
-      this.scene.add(toro);
+      toro.position.set(lx, -1.12, lz);
+      this.courtyardPlatformGroup.add(toro);
 
       if (idx === 0 || idx === 3) {
         const pt = new THREE.PointLight(0xffb85e, 2.2, 13, 1.6);
         pt.position.set(lx, 0.5, lz);
-        this.scene.add(pt);
+        this.courtyardPlatformGroup.add(pt);
         this.lanternLights.push(pt);
       }
     });
@@ -1104,21 +1122,59 @@ export class SceneManager {
     this.scene.add(skyline);
   }
 
-  // ==================== ZERO-FLICKER LUXURY WORLD BOARD ====================
+  // ==================== DYNAMIC 28 / 36-TILE ZERO-FLICKER BOARD ====================
+
+  _tileToWorld(index) {
+    return computeGridLayout(index, this.gridN, this.tileSize);
+  }
+
+  /**
+   * Dynamically switches between 28-Tile Standard Board (2-4P) and
+   * 36-Tile Expanded Mega Board (5-8P) in real time!
+   */
+  configureBoard(boardSize = 28) {
+    const targetSize = boardSize === 36 ? 36 : 28;
+    if (this.boardSize === targetSize && this.tileMeshes.length === targetSize) return;
+
+    this.boardSize = targetSize;
+    this.gridN = targetSize === 36 ? 10 : 8;
+    this.tileSize = targetSize === 36 ? 1.84 : 2.05;
+    this.boardSpan = this.gridN * this.tileSize;
+
+    // Clear previous board meshes
+    while (this.boardRootGroup.children.length > 0) {
+      this.boardRootGroup.remove(this.boardRootGroup.children[0]);
+    }
+    this.tileMeshes = [];
+    this.tileExtras.clear();
+    this.floatingTileProps = [];
+    this.deckMeshes = {};
+
+    // Expand wooden veranda & stone terrace subtly to frame the 36-tile Mega Board
+    const deckScale = targetSize === 36 ? 1.095 : 1.0;
+    this.courtyardPlatformGroup.scale.set(deckScale, 1, deckScale);
+
+    this._buildZeroFlickerBoard();
+    this._buildCenterpieceAndCorners();
+  }
 
   _buildZeroFlickerBoard() {
+    const span = this.boardSpan;
+    const tSize = this.tileSize;
+    const tiles = getBoardTiles(this.boardSize);
+
     // 1. Solid Rosewood Table Body: spans y = [-0.80 .. 0.00]
     const woodTex = createWoodFrameTexture();
     const baseFrame = new THREE.Mesh(
-      new THREE.BoxGeometry(BOARD_SPAN + 1.4, 0.8, BOARD_SPAN + 1.4),
+      new THREE.BoxGeometry(span + 1.4, 0.8, span + 1.4),
       new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.38, metalness: 0.08 })
     );
     baseFrame.position.y = -0.4;
     baseFrame.receiveShadow = true;
     baseFrame.castShadow = true;
-    this.scene.add(baseFrame);
+    this.boardRootGroup.add(baseFrame);
 
-    // 2. Outer Brass Molding — 4 SEPARATE EDGE RAILS (NEVER cuts through the board interior!)
+    // 2. Outer Brass Molding — 4 SEPARATE EDGE RAILS
     const brassMat = new THREE.MeshStandardMaterial({
       color: 0xf0be54,
       emissive: 0x7a510c,
@@ -1126,7 +1182,7 @@ export class SceneManager {
       roughness: 0.24,
       metalness: 0.78,
     });
-    const outerSpan = BOARD_SPAN + 1.56;
+    const outerSpan = span + 1.56;
     const outerEdge = outerSpan / 2;
     [
       [0, outerEdge, outerSpan + 0.14, 0.16],
@@ -1135,21 +1191,20 @@ export class SceneManager {
       [-outerEdge, 0, 0.16, outerSpan + 0.14],
     ].forEach(([bx, bz, bw, bd]) => {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.22, bd), brassMat);
-      rail.position.set(bx, -0.02, bz); // Top at y = +0.09, completely outside tiles & center!
-      this.scene.add(rail);
+      rail.position.set(bx, -0.02, bz);
+      this.boardRootGroup.add(rail);
     });
 
-    // 4 Corner Brass Studs
     const cPos = outerEdge;
     [[-cPos, -cPos], [cPos, -cPos], [-cPos, cPos], [cPos, cPos]].forEach(([cx, cz]) => {
       const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.26, 8), brassMat);
       cap.position.set(cx, 0.04, cz);
       cap.castShadow = true;
-      this.scene.add(cap);
+      this.boardRootGroup.add(cap);
     });
 
-    // 3. Center World Atlas Plate — CLEANLY separated at y = [0.005 .. 0.045] (ZERO coplanar geometry!)
-    const centerSpan = (GRID_N - 2) * TILE_SIZE - 0.12;
+    // 3. Center World Atlas Plate — CLEANLY separated at y = [0.005 .. 0.045]
+    const centerSpan = (this.gridN - 2) * tSize - 0.12;
     const centerTex = createCenterBoardTexture();
     const centerMesh = new THREE.Mesh(
       new THREE.BoxGeometry(centerSpan, 0.04, centerSpan),
@@ -1162,11 +1217,11 @@ export class SceneManager {
         new THREE.MeshStandardMaterial({ color: 0x102540 }),
       ]
     );
-    centerMesh.position.y = 0.025; // Top surface strictly at y = +0.045!
+    centerMesh.position.y = 0.025;
     centerMesh.receiveShadow = true;
-    this.scene.add(centerMesh);
+    this.boardRootGroup.add(centerMesh);
 
-    // 4. Inner Emissive Gold Seam Frame (4 narrow strips along seam, y = [0.005 .. 0.095])
+    // 4. Inner Emissive Gold Seam Frame
     const innerEdge = centerSpan / 2 + 0.035;
     const glowStripMat = new THREE.MeshStandardMaterial({
       color: 0xffd770,
@@ -1183,17 +1238,23 @@ export class SceneManager {
     ].forEach(([gx, gz, gw, gd]) => {
       const strip = new THREE.Mesh(new THREE.BoxGeometry(gw, 0.09, gd), glowStripMat);
       strip.position.set(gx, 0.05, gz);
-      this.scene.add(strip);
+      this.boardRootGroup.add(strip);
     });
 
-    // 5. 28 Individual World Capital Tiles: spans y = [0.00 .. +0.10] (TILE_TOP_Y = 0.10!)
+    // 5. Individual World Capital Tiles (28 or 36 tiles!)
     const sideMat = new THREE.MeshStandardMaterial({ color: 0xe6dcc7, roughness: 0.5 });
-    BOARD_TILES.forEach((tile) => {
-      const { x, z, rotY } = tileIndexToWorld(tile.index);
+    const groupColors = {
+      sea: 0xd97736, eastAsia: 0xd94b4b, europeWest: 0x3f7ec2,
+      europeNorth: 0x7d5ba6, europeSouth: 0xc45582, americas: 0x3e9a6f,
+      latam: 0x228f9e, worldIcons: 0xc9972b,
+    };
+
+    tiles.forEach((tile) => {
+      const { x, z, rotY } = this._tileToWorld(tile.index);
       const topTex = createTileTexture(tile);
       const topMat = new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.36 });
 
-      const tileGeo = new THREE.BoxGeometry(TILE_SIZE - 0.06, TILE_TOP_Y, TILE_SIZE - 0.06);
+      const tileGeo = new THREE.BoxGeometry(tSize - 0.06, TILE_TOP_Y, tSize - 0.06);
       const tileMesh = new THREE.Mesh(tileGeo, [
         sideMat, sideMat, topMat, sideMat, sideMat, sideMat,
       ]);
@@ -1203,49 +1264,42 @@ export class SceneManager {
       tileMesh.castShadow = true;
       tileMesh.userData = { tileIndex: tile.index };
 
-      this.scene.add(tileMesh);
+      this.boardRootGroup.add(tileMesh);
       this.tileMeshes.push(tileMesh);
 
       const extraGroup = new THREE.Group();
       extraGroup.position.set(x, TILE_TOP_Y, z);
       extraGroup.rotation.y = rotY;
-      this.scene.add(extraGroup);
+      this.boardRootGroup.add(extraGroup);
 
-      // Subtle 3D Raised Colored Pediment Strip on Country Tiles for tactile richness!
       if (tile.type === 'country') {
-        const groupColors = {
-          sea: 0xd97736, eastAsia: 0xd94b4b, europeWest: 0x3f7ec2,
-          europeNorth: 0x7d5ba6, americas: 0x3e9a6f, worldIcons: 0xc9972b,
-        };
         const col = groupColors[tile.group] || 0x3f7ec2;
         const headerRail = new THREE.Mesh(
-          new THREE.BoxGeometry(TILE_SIZE - 0.22, 0.045, 0.14),
+          new THREE.BoxGeometry(tSize - 0.2, 0.045, 0.13),
           new THREE.MeshStandardMaterial({ color: col, roughness: 0.32, metalness: 0.12 })
         );
-        headerRail.position.set(0, 0.022, -TILE_SIZE / 2 + 0.12);
+        headerRail.position.set(0, 0.022, -tSize / 2 + 0.11);
         extraGroup.add(headerRail);
       } else if (tile.type === 'airport') {
-        // Sleek 3D Miniature Passenger Jet parked on Airport tile!
         const jet = new THREE.Group();
         const jetBodyMat = new THREE.MeshStandardMaterial({ color: 0xf8fbff, roughness: 0.25, metalness: 0.35 });
         const jetBlueMat = new THREE.MeshStandardMaterial({ color: 0x1f66b5, roughness: 0.35 });
-        const fuse = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.38, 6, 10), jetBodyMat);
+        const fuse = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.34, 6, 10), jetBodyMat);
         fuse.rotation.x = Math.PI / 2;
         jet.add(fuse);
-        const wing = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.024, 0.14), jetBodyMat);
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.024, 0.13), jetBodyMat);
         wing.position.set(0, 0, 0.02);
         jet.add(wing);
-        const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.16, 0.12), jetBlueMat);
-        tailFin.position.set(0, 0.08, -0.2);
+        const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.14, 0.11), jetBlueMat);
+        tailFin.position.set(0, 0.07, -0.18);
         jet.add(tailFin);
-        jet.position.set(0.55, 0.12, -0.58);
+        jet.position.set(tSize * 0.26, 0.12, -tSize * 0.28);
         jet.rotation.y = -0.55;
         extraGroup.add(jet);
       } else if (tile.type === 'chance') {
-        // Floating 3D Glowing Emblem over Kesempatan / Kartu Takdir tiles!
         const isTakdir = tile.deck === 'takdir';
         const orb = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.16, 0),
+          new THREE.OctahedronGeometry(0.15, 0),
           new THREE.MeshStandardMaterial({
             color: isTakdir ? 0xff5a4a : 0xffcb47,
             emissive: isTakdir ? 0xc92b1e : 0xd98a12,
@@ -1254,16 +1308,15 @@ export class SceneManager {
             metalness: 0.45,
           })
         );
-        orb.position.set(0.62, 0.36, -0.62);
+        orb.position.set(tSize * 0.28, 0.35, -tSize * 0.28);
         extraGroup.add(orb);
-        this.floatingTileProps.push({ mesh: orb, baseY: 0.36, phase: tile.index });
+        this.floatingTileProps.push({ mesh: orb, baseY: 0.35, phase: tile.index });
       } else if (tile.type === 'tax') {
-        // Mini 3D Silver-Gold Tax Pillar Accent
         const taxStack = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.14, 0.16, 0.24, 12),
+          new THREE.CylinderGeometry(0.13, 0.15, 0.22, 12),
           new THREE.MeshStandardMaterial({ color: 0xd9a74a, roughness: 0.28, metalness: 0.7 })
         );
-        taxStack.position.set(0.62, 0.12, -0.62);
+        taxStack.position.set(tSize * 0.28, 0.11, -tSize * 0.28);
         extraGroup.add(taxStack);
       }
 
@@ -1277,7 +1330,7 @@ export class SceneManager {
       extraGroup.add(this.tileExtras.get(tile.index).buildings);
     });
 
-    // 6. Active Tile Glowing Border strictly above tiles (y = TILE_TOP_Y + 0.03)
+    // 6. Active Tile Glowing Border strictly above tiles
     const hlMat = new THREE.MeshBasicMaterial({
       color: 0xffc847,
       transparent: true,
@@ -1285,7 +1338,7 @@ export class SceneManager {
       depthWrite: false,
     });
     const hlGroup = new THREE.Group();
-    const s = TILE_SIZE - 0.02;
+    const s = tSize - 0.02;
     const thick = 0.09;
     [
       [0, s / 2, s, thick],
@@ -1299,7 +1352,7 @@ export class SceneManager {
     });
     hlGroup.position.set(0, -10, 0);
     hlGroup.userData = { mat: hlMat };
-    this.scene.add(hlGroup);
+    this.boardRootGroup.add(hlGroup);
     this.activeTileGlow = hlGroup;
   }
 
@@ -1336,11 +1389,11 @@ export class SceneManager {
     arenaRing.position.y = 0.145;
     arenaGroup.add(arenaRing);
     this.diceArenaRing = arenaRing;
-    this.scene.add(arenaGroup);
+    this.boardRootGroup.add(arenaGroup);
 
-    // 2. Realistic Living Planet Earth Globe (Green forests, Oceans, Deserts, Ice, Swirling Clouds & Blue Atmosphere!)
+    // 2. Realistic Living Planet Earth Globe
     const globeStand = new THREE.Group();
-    globeStand.position.set(0, 0.05, -4.65);
+    globeStand.position.set(0, 0.05, this.boardSize === 36 ? -5.35 : -4.65);
 
     const pedBase = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.82, 0.18, 24), goldMat);
     pedBase.position.y = 0.09;
@@ -1413,7 +1466,7 @@ export class SceneManager {
     orbitGroup.add(plane);
     globeStand.add(orbitGroup);
     this.globeOrbitGroup = orbitGroup;
-    this.scene.add(globeStand);
+    this.boardRootGroup.add(globeStand);
 
     // 3. Illustrated 3D Card Stacks sitting cleanly above Atlas (y = 0.055+)
     const makeIllustratedDeck = (cx, cz, kind, rotY) => {
@@ -1438,15 +1491,22 @@ export class SceneManager {
         stackGroup.add(card);
       }
 
-      this.scene.add(stackGroup);
+      this.boardRootGroup.add(stackGroup);
       this.deckMeshes[kind] = stackGroup;
     };
 
-    makeIllustratedDeck(-2.78, 3.28, 'kesempatan', 0.11);
-    makeIllustratedDeck(2.78, 3.28, 'takdir', -0.11);
+    const deckZ = this.boardSize === 36 ? 3.85 : 3.28;
+    const deckX = this.boardSize === 36 ? 3.25 : 2.78;
+    makeIllustratedDeck(-deckX, deckZ, 'kesempatan', 0.11);
+    makeIllustratedDeck(deckX, deckZ, 'takdir', -0.11);
 
-    // 4. Corner 3D Miniatures cleanly resting at TILE_TOP_Y (0.10)
-    const startW = tileIndexToWorld(0);
+    // 4. Corner 3D Miniatures dynamically placed on 28 or 36 tile corners!
+    const jailIdx = getJailIndex(this.boardSize);
+    const freeIdx = getFreeParkingIndex(this.boardSize);
+    const goJailIdx = this.boardSize === 36 ? 27 : 21;
+    const cScale = this.boardSize === 36 ? 0.9 : 1.0;
+
+    const startW = this._tileToWorld(0);
     const startArch = new THREE.Group();
     const emMat = new THREE.MeshStandardMaterial({
       color: 0x35b374, emissive: 0x1b7a4a, emissiveIntensity: 0.4, roughness: 0.3,
@@ -1459,10 +1519,11 @@ export class SceneManager {
     const topBar = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.18, 0.16), emMat);
     topBar.position.set(0, 1.04, 0.78);
     startArch.add(topBar);
+    startArch.scale.setScalar(cScale);
     startArch.position.set(startW.x, TILE_TOP_Y, startW.z);
-    this.scene.add(startArch);
+    this.boardRootGroup.add(startArch);
 
-    const jailW = tileIndexToWorld(7);
+    const jailW = this._tileToWorld(jailIdx);
     const jailMini = new THREE.Group();
     const ironMat = new THREE.MeshStandardMaterial({ color: 0x384354, roughness: 0.35, metalness: 0.75 });
     for (let i = 0; i < 4; i++) {
@@ -1473,19 +1534,20 @@ export class SceneManager {
     const barCap = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.09, 0.12), ironMat);
     barCap.position.set(-0.47, 0.84, 0.76);
     jailMini.add(barCap);
+    jailMini.scale.setScalar(cScale);
     jailMini.position.set(jailW.x, TILE_TOP_Y, jailW.z);
-    this.scene.add(jailMini);
+    this.boardRootGroup.add(jailMini);
 
-    const freeW = tileIndexToWorld(14);
+    const freeW = this._tileToWorld(freeIdx);
     this.freeParkingCoinsGroup = new THREE.Group();
-    this.freeParkingCoinsGroup.position.set(freeW.x - 0.55, TILE_TOP_Y, freeW.z - 0.55);
-    this.scene.add(this.freeParkingCoinsGroup);
+    this.freeParkingCoinsGroup.position.set(freeW.x - 0.5, TILE_TOP_Y, freeW.z - 0.5);
+    this.boardRootGroup.add(this.freeParkingCoinsGroup);
     this.syncFreeParkingPot(0);
 
-    const goJailW = tileIndexToWorld(21);
+    const goJailW = this._tileToWorld(goJailIdx);
     const stopPost = new THREE.Group();
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.85, 8), ironMat);
-    pole.position.set(0.7, 0.42, -0.7);
+    pole.position.set(0.65, 0.42, -0.65);
     stopPost.add(pole);
     const beacon = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.18, 0),
@@ -1493,10 +1555,10 @@ export class SceneManager {
         color: 0xff4b3a, emissive: 0xe02818, emissiveIntensity: 0.65, roughness: 0.25,
       })
     );
-    beacon.position.set(0.7, 0.94, -0.7);
+    beacon.position.set(0.65, 0.94, -0.65);
     stopPost.add(beacon);
     stopPost.position.set(goJailW.x, TILE_TOP_Y, goJailW.z);
-    this.scene.add(stopPost);
+    this.boardRootGroup.add(stopPost);
   }
 
   _buildDice() {
@@ -1541,7 +1603,7 @@ export class SceneManager {
   }
 
   spawnCelebrationBurst(tileIndex, colorHex = '#FFC83D') {
-    const { x, z } = tileIndexToWorld(tileIndex);
+    const { x, z } = this._tileToWorld(tileIndex);
     this._spawnParticlesAt(x, z, colorHex, 18);
   }
 
@@ -1611,15 +1673,25 @@ export class SceneManager {
 
   repositionAllPawns(players) {
     const buckets = new Map();
+    const crowdedScale = players.length >= 5 ? 0.8 : players.length === 4 ? 0.92 : 1.0;
+
     players.forEach((p) => {
+      const pawn = this.pawns.get(p.id);
+      if (pawn) pawn.scale.setScalar(crowdedScale);
       if (p.bankrupt) return;
       const pos = this.pawnPositions.has(p.id) ? this.pawnPositions.get(p.id) : p.position;
       if (!buckets.has(pos)) buckets.set(pos, []);
       buckets.get(pos).push(p.id);
     });
 
+    const multiSlots = [
+      [-0.5, 0.34], [0, 0.34], [0.5, 0.34],
+      [-0.5, -0.04], [0, -0.04], [0.5, -0.04],
+      [-0.28, -0.42], [0.28, -0.42],
+    ];
+
     for (const [tileIdx, ids] of buckets.entries()) {
-      const { x, z, rotY } = tileIndexToWorld(tileIdx);
+      const { x, z, rotY } = this._tileToWorld(tileIdx);
       const count = ids.length;
       ids.forEach((id, slot) => {
         const pawn = this.pawns.get(id);
@@ -1629,8 +1701,12 @@ export class SceneManager {
           count === 1
             ? [[0, 0.14]]
             : count === 2
-              ? [[-0.44, 0.14], [0.44, 0.14]]
-              : [[-0.45, 0.26], [0.45, 0.26], [0, -0.36]];
+              ? [[-0.42, 0.14], [0.42, 0.14]]
+              : count === 3
+                ? [[-0.44, 0.24], [0.44, 0.24], [0, -0.32]]
+                : count === 4
+                  ? [[-0.4, 0.28], [0.4, 0.28], [-0.4, -0.28], [0.4, -0.28]]
+                  : multiSlots;
 
         const [ox, oz] = offsets[slot] || [0, 0];
         const cos = Math.cos(rotY);
@@ -1644,7 +1720,65 @@ export class SceneManager {
     }
   }
 
+  /**
+   * Computes a clean cinematic camera position looking right at a pawn from
+   * slightly outside its side of the board so no trees or walls block the view!
+   */
+  _computePawnFocusCamera(pawn) {
+    const px = pawn.position.x;
+    const pz = pawn.position.z;
+    const len = Math.hypot(px, pz);
+    // Outward radial direction from board center through the pawn
+    const nx = len > 0.2 ? px / len : 0;
+    const nz = len > 0.2 ? pz / len : 1;
+
+    const aspect = this.container.clientWidth / Math.max(this.container.clientHeight, 1);
+    const dist = aspect < 0.85 ? 10.5 : 8.6;
+    const height = aspect < 0.85 ? 8.8 : 7.4;
+
+    return {
+      pos: new THREE.Vector3(px + nx * dist, height, pz + nz * dist),
+      target: new THREE.Vector3(px * 0.88, 0.45, pz * 0.88),
+    };
+  }
+
+  /**
+   * Immediately focuses the camera onto a specific player's 3D animal pawn!
+   */
+  focusOnPlayer(playerId, enableFollow = true) {
+    if (enableFollow) this.cameraMode = 'follow';
+    this.focusedPlayerId = playerId;
+    this.userDraggingCamera = false;
+    const pawn = this.pawns.get(playerId);
+    if (pawn) {
+      const { pos, target } = this._computePawnFocusCamera(pawn);
+      this.cameraGoalPos = pos;
+      this.cameraGoalTarget.copy(target);
+    }
+    return this.cameraMode;
+  }
+
+  setCameraMode(mode) {
+    this.cameraMode = mode;
+    this.userDraggingCamera = false;
+    const aspect = this.container.clientWidth / Math.max(this.container.clientHeight, 1);
+
+    if (mode === 'isometric') {
+      this.cameraGoalPos = this._getIsometricCameraPosition(aspect);
+      this.cameraGoalTarget.set(0, 0, 0);
+    } else if (mode === 'topdown') {
+      const topY = aspect < 0.85 ? Math.min(44, 27 / Math.max(aspect, 0.55)) : 26.5;
+      this.cameraGoalPos = new THREE.Vector3(0, topY, 2.2);
+      this.cameraGoalTarget.set(0, 0, 0);
+    } else if (mode === 'follow') {
+      const targetId = this.focusedPlayerId || [...this.pawns.keys()][0];
+      if (targetId) this.focusOnPlayer(targetId, true);
+    }
+    return this.cameraMode;
+  }
+
   setActivePlayer(playerId, playerColor = '#FFC847') {
+    this.focusedPlayerId = playerId;
     for (const [id, pawn] of this.pawns.entries()) {
       const active = id === playerId;
       pawn.userData.isActive = active;
@@ -1654,17 +1788,14 @@ export class SceneManager {
     }
     if (playerId && this.pawnPositions.has(playerId)) {
       const idx = this.pawnPositions.get(playerId);
-      const { x, z } = tileIndexToWorld(idx);
+      const { x, z } = this._tileToWorld(idx);
       this.activeTileGlowTarget.set(x, TILE_TOP_Y, z);
       if (this.activeTileGlow) {
         this.activeTileGlow.userData.mat.color.set(playerColor);
       }
     }
-    if (this.cameraMode === 'follow' && playerId) {
-      const pawn = this.pawns.get(playerId);
-      if (pawn) {
-        this.cameraGoalTarget.set(pawn.position.x * 0.5, 0, pawn.position.z * 0.5);
-      }
+    if (this.cameraMode === 'follow' && playerId && !this.userDraggingCamera) {
+      this.focusOnPlayer(playerId, true);
     }
   }
 
@@ -1693,28 +1824,28 @@ export class SceneManager {
       const ownerColor = new THREE.Color(colorByPlayer.get(ownerId) || '#D94436');
 
       const bar = new THREE.Mesh(
-        new THREE.BoxGeometry(TILE_SIZE - 0.16, 0.08, 0.16),
+        new THREE.BoxGeometry(this.tileSize - 0.16, 0.08, 0.16),
         new THREE.MeshStandardMaterial({
           color: ownerColor, emissive: ownerColor, emissiveIntensity: 0.4, roughness: 0.25,
         })
       );
-      bar.position.set(0, 0.04, TILE_SIZE / 2 - 0.14);
+      bar.position.set(0, 0.04, this.tileSize / 2 - 0.14);
       extra.group.add(bar);
       extra.ownerBar = bar;
 
       if (level >= 1 && level <= 3) {
-        const spacing = 0.48;
+        const spacing = 0.44;
         const startX = -((level - 1) * spacing) / 2;
         for (let i = 0; i < level; i++) {
           const house = this._createMiniHouse(ownerColor);
-          house.position.set(startX + i * spacing, 0, -TILE_SIZE / 2 + 0.25);
+          house.position.set(startX + i * spacing, 0, -this.tileSize / 2 + 0.24);
           house.scale.set(0.01, 0.01, 0.01);
           extra.buildings.add(house);
           this.popAnimations.push({ mesh: house, elapsed: 0, duration: 0.42 });
         }
       } else if (level === 4) {
         const hotel = this._createMiniHotel(ownerColor);
-        hotel.position.set(0, 0, -TILE_SIZE / 2 + 0.26);
+        hotel.position.set(0, 0, -this.tileSize / 2 + 0.25);
         hotel.scale.set(0.01, 0.01, 0.01);
         extra.buildings.add(hotel);
         this.popAnimations.push({ mesh: hotel, elapsed: 0, duration: 0.5 });
@@ -1875,7 +2006,7 @@ export class SceneManager {
 
     for (let s = 0; s < pathIndices.length; s++) {
       const nextTile = pathIndices[s];
-      const dest = tileIndexToWorld(nextTile);
+      const dest = this._tileToWorld(nextTile);
       const startPos = pawn.position.clone();
       const endPos = new THREE.Vector3(dest.x, TILE_TOP_Y, dest.z);
 
@@ -1887,7 +2018,15 @@ export class SceneManager {
 
       this.activeTileGlowTarget.set(dest.x, TILE_TOP_Y, dest.z);
       if (this.cameraMode === 'follow') {
-        this.cameraGoalTarget.set(endPos.x * 0.55, 0, endPos.z * 0.55);
+        this.userDraggingCamera = false;
+        const len = Math.hypot(endPos.x, endPos.z);
+        const nx = len > 0.2 ? endPos.x / len : 0;
+        const nz = len > 0.2 ? endPos.z / len : 1;
+        const aspect = this.container.clientWidth / Math.max(this.container.clientHeight, 1);
+        const dist = aspect < 0.85 ? 10.5 : 8.6;
+        const height = aspect < 0.85 ? 8.8 : 7.4;
+        this.cameraGoalPos = new THREE.Vector3(endPos.x + nx * dist, height, endPos.z + nz * dist);
+        this.cameraGoalTarget.set(endPos.x * 0.88, 0.45, endPos.z * 0.88);
       }
 
       const stepMs = pathIndices.length > 8 ? 160 : 235;
@@ -1953,21 +2092,7 @@ export class SceneManager {
   cycleCameraMode() {
     const order = ['isometric', 'follow', 'topdown'];
     const nextIdx = (order.indexOf(this.cameraMode) + 1) % order.length;
-    this.cameraMode = order[nextIdx];
-    const aspect = this.container.clientWidth / Math.max(this.container.clientHeight, 1);
-
-    if (this.cameraMode === 'isometric') {
-      this.cameraGoalPos = this._getIsometricCameraPosition(aspect);
-      this.cameraGoalTarget.set(0, 0, 0);
-    } else if (this.cameraMode === 'topdown') {
-      const topY = aspect < 0.85 ? Math.min(44, 27 / Math.max(aspect, 0.55)) : 26.5;
-      this.cameraGoalPos = new THREE.Vector3(0, topY, 2.2);
-      this.cameraGoalTarget.set(0, 0, 0);
-    } else if (this.cameraMode === 'follow') {
-      this.cameraGoalPos = new THREE.Vector3(0, 12.2, aspect < 0.85 ? 16.5 : 13.2);
-    }
-
-    return this.cameraMode;
+    return this.setCameraMode(order[nextIdx]);
   }
 
   /**
@@ -2030,6 +2155,7 @@ export class SceneManager {
     el.addEventListener('pointerdown', (e) => {
       this.pointerDownPos = { x: e.clientX, y: e.clientY };
       this.cameraGoalPos = null;
+      this.userDraggingCamera = true;
     });
 
     // Only run hover raycasting on mouse (skip on touch screens for smooth mobile FPS!)
@@ -2225,14 +2351,21 @@ export class SceneManager {
       }
     }
 
-    // 13. Smooth Camera
-    if (this.cameraGoalPos) {
-      this.camera.position.lerp(this.cameraGoalPos, 0.06);
+    // 13. Smooth Camera (active pawn live follow + smooth preset glide)
+    if (this.cameraMode === 'follow' && !this.userDraggingCamera && this.focusedPlayerId) {
+      const activePawn = this.pawns.get(this.focusedPlayerId);
+      if (activePawn && activePawn.visible) {
+        const { pos, target } = this._computePawnFocusCamera(activePawn);
+        this.camera.position.lerp(pos, 0.08);
+        this.cameraGoalTarget.lerp(target, 0.14);
+      }
+    } else if (this.cameraGoalPos) {
+      this.camera.position.lerp(this.cameraGoalPos, 0.075);
       if (this.camera.position.distanceTo(this.cameraGoalPos) < 0.08) {
         this.cameraGoalPos = null;
       }
     }
-    this.controls.target.lerp(this.cameraGoalTarget, 0.06);
+    this.controls.target.lerp(this.cameraGoalTarget, 0.09);
     this.controls.update();
 
     this.renderer.render(this.scene, this.camera);

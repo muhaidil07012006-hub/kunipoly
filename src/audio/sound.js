@@ -254,6 +254,42 @@ class SoundEngine {
         break;
       }
 
+      case 'kitsune': {
+        // Japanese Fox "Kon-kon!" playful high yip-yip
+        [0, 0.14].forEach((d, idx) => {
+          this._playGlide({
+            startFreq: (idx === 0 ? 780 : 880) * boost,
+            midFreq: 1220 * boost,
+            endFreq: 540 * boost,
+            duration: 0.11,
+            type: 'triangle',
+            gainPeak: 0.14,
+            delay: d,
+            filterFreq: 1650,
+            q: 2.6,
+          });
+        });
+        break;
+      }
+
+      case 'ahiru': {
+        // Cheerful Duck "Kwak! Kwak!" nasal quack
+        [0, 0.16].forEach((d, idx) => {
+          this._playGlide({
+            startFreq: (idx === 0 ? 460 : 510) * boost,
+            midFreq: 350 * boost,
+            endFreq: 260 * boost,
+            duration: 0.13,
+            type: 'sawtooth',
+            gainPeak: 0.13,
+            delay: d,
+            filterFreq: 1050,
+            q: 4.4,
+          });
+        });
+        break;
+      }
+
       default:
         this.playHop(0);
     }
@@ -315,7 +351,6 @@ class SoundEngine {
         });
         break;
       case 'kaeru':
-        // Bubbly frog leap croak-plop!
         this._playGlide({
           startFreq: 240 * pitchMod,
           endFreq: 520 * pitchMod,
@@ -324,6 +359,23 @@ class SoundEngine {
           gainPeak: 0.11,
           filterFreq: 950,
           q: 2.5,
+        });
+        break;
+      case 'kitsune':
+        // Agile fox trot paw-step
+        this._playTone(540 * pitchMod, 0.045, 'sine', 0.09, 0);
+        this._playTone(680 * pitchMod, 0.04, 'triangle', 0.06, 0.035);
+        break;
+      case 'ahiru':
+        // Cute webbed duck waddle slap!
+        this._playGlide({
+          startFreq: 380 * pitchMod,
+          endFreq: 220,
+          duration: 0.07,
+          type: 'triangle',
+          gainPeak: 0.11,
+          filterFreq: 900,
+          q: 2.0,
         });
         break;
       default:

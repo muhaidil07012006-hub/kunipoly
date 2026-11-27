@@ -560,6 +560,171 @@ function buildKaeru(playerHex) {
   };
 }
 
+// -------------------- 7. KITSUNE (Japanese Fox) --------------------
+function buildKitsune(playerHex) {
+  const bodyRoot = new THREE.Group();
+  const coat = mat(0xe86e2c);
+  const cream = mat(0xfff7eb);
+  const darkTip = mat(0x222026);
+  const scarfMat = mat(playerHex, 0.34, 0.1);
+
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.36, 8, 14), coat);
+  torso.rotation.x = Math.PI / 2;
+  torso.position.set(0, 0.35, -0.02);
+  torso.castShadow = true;
+  bodyRoot.add(torso);
+
+  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), cream);
+  chest.position.set(0, 0.35, 0.18);
+  bodyRoot.add(chest);
+
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.038, 8, 18), scarfMat);
+  scarf.position.set(0, 0.44, 0.22);
+  scarf.rotation.x = 0.48;
+  bodyRoot.add(scarf);
+
+  const makeFoxLeg = () => {
+    const g = new THREE.Group();
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.18, 6, 8), coat);
+    leg.position.y = -0.1;
+    leg.castShadow = true;
+    g.add(leg);
+    const sock = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), darkTip);
+    sock.position.set(0, -0.22, 0.02);
+    g.add(sock);
+    return g;
+  };
+  const legFL = makeLegPivot(-0.11, 0.26, 0.17, makeFoxLeg());
+  const legFR = makeLegPivot(0.11, 0.26, 0.17, makeFoxLeg());
+  const legBL = makeLegPivot(-0.11, 0.26, -0.18, makeFoxLeg());
+  const legBR = makeLegPivot(0.11, 0.26, -0.18, makeFoxLeg());
+  bodyRoot.add(legFL, legFR, legBL, legBR);
+
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 0.58, 0.27);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 12), coat);
+  head.scale.set(1.06, 0.94, 1.0);
+  head.castShadow = true;
+  headGroup.add(head);
+
+  // Pointed white fox snout
+  const snout = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.22, 8), cream);
+  snout.rotation.x = Math.PI / 2;
+  snout.position.set(0, -0.04, 0.24);
+  headGroup.add(snout);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), darkTip);
+  nose.position.set(0, -0.02, 0.35);
+  headGroup.add(nose);
+
+  const ears = [];
+  [-1, 1].forEach((side) => {
+    const ep = new THREE.Group();
+    ep.position.set(side * 0.14, 0.18, 0.0);
+    ep.rotation.z = -side * 0.22;
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.25, 4), coat);
+    ear.position.y = 0.1;
+    ear.castShadow = true;
+    ep.add(ear);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.1, 4), darkTip);
+    tip.position.y = 0.2;
+    ep.add(tip);
+    headGroup.add(ep);
+    ears.push(ep);
+  });
+  addCuteEyes(headGroup, 0.03, 0.18, 0.095, 0.038);
+  bodyRoot.add(headGroup);
+
+  // Big Fluffy White-Tipped Fox Tail!
+  const tailPivot = new THREE.Group();
+  tailPivot.position.set(0, 0.39, -0.28);
+  const tailBase = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.32, 6, 10), coat);
+  tailBase.position.set(0, 0.16, -0.14);
+  tailBase.rotation.x = -0.75;
+  tailBase.castShadow = true;
+  tailPivot.add(tailBase);
+  const tailTip = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), cream);
+  tailTip.position.set(0, 0.3, -0.3);
+  tailPivot.add(tailTip);
+  bodyRoot.add(tailPivot);
+
+  return {
+    bodyRoot,
+    parts: { gait: 'quadruped', legs: [legFL, legFR, legBL, legBR], head: headGroup, tail: tailPivot, ears },
+  };
+}
+
+// -------------------- 8. AHIRU (Cheerful Yellow Duck) --------------------
+function buildAhiru(playerHex) {
+  const bodyRoot = new THREE.Group();
+  const yellow = mat(0xfad548, 0.44);
+  const orange = mat(0xf28729, 0.35);
+  const ribbonMat = mat(playerHex, 0.35);
+
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.27, 16, 12), yellow);
+  body.position.set(0, 0.39, -0.02);
+  body.scale.set(0.95, 0.9, 1.24);
+  body.castShadow = true;
+  bodyRoot.add(body);
+
+  const makeWebFoot = () => {
+    const g = new THREE.Group();
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.16, 8), orange);
+    leg.position.y = -0.08;
+    g.add(leg);
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.035, 0.18), orange);
+    pad.position.set(0, -0.17, 0.04);
+    g.add(pad);
+    return g;
+  };
+  const legL = makeLegPivot(-0.12, 0.19, 0.02, makeWebFoot());
+  const legR = makeLegPivot(0.12, 0.19, 0.02, makeWebFoot());
+  bodyRoot.add(legL, legR);
+
+  const wings = [];
+  [-1, 1].forEach((side) => {
+    const wp = new THREE.Group();
+    wp.position.set(side * 0.24, 0.43, -0.02);
+    const wing = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), yellow);
+    wing.position.set(side * 0.05, -0.03, -0.02);
+    wing.scale.set(0.42, 0.82, 1.28);
+    wing.castShadow = true;
+    wp.add(wing);
+    bodyRoot.add(wp);
+    wings.push(wp);
+  });
+
+  const ribbon = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.034, 8, 16), ribbonMat);
+  ribbon.position.set(0, 0.56, 0.14);
+  ribbon.rotation.x = Math.PI / 2.2;
+  bodyRoot.add(ribbon);
+
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 0.7, 0.16);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 12), yellow);
+  head.castShadow = true;
+  headGroup.add(head);
+
+  // Broad Flat Duck Bill
+  const bill = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.07, 0.2), orange);
+  bill.position.set(0, -0.03, 0.23);
+  headGroup.add(bill);
+  addCuteEyes(headGroup, 0.05, 0.16, 0.1, 0.038);
+  bodyRoot.add(headGroup);
+
+  const tailPivot = new THREE.Group();
+  tailPivot.position.set(0, 0.44, -0.32);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.2, 6), yellow);
+  tail.position.set(0, 0.06, -0.05);
+  tail.rotation.x = -0.9;
+  tailPivot.add(tail);
+  bodyRoot.add(tailPivot);
+
+  return {
+    bodyRoot,
+    parts: { gait: 'bird', legs: [legL, legR], head: headGroup, tail: tailPivot, wings },
+  };
+}
+
 /**
  * Creates a ground-standing 3D Animal with zero Z-fighting ground ring & clickable hit tagging.
  */
@@ -616,6 +781,12 @@ export function createAnimalPawn(animalId, playerHex = '#D94436', playerId = '')
       break;
     case 'kaeru':
       built = buildKaeru(playerHex);
+      break;
+    case 'kitsune':
+      built = buildKitsune(playerHex);
+      break;
+    case 'ahiru':
+      built = buildAhiru(playerHex);
       break;
     case 'neko':
     default:
@@ -737,6 +908,22 @@ export function animateLivingAnimal(pawn, dt, t) {
         parts.legs[1].rotation.x = -1.2 * bounce;
       }
       if (parts.head) parts.head.rotation.y = Math.sin(u * Math.PI * 4) * 0.4;
+    } else if (id === 'kitsune') {
+      // Fox: playful spin-pounce + fluffy tail swoop!
+      const hop = Math.sin(u * Math.PI);
+      fig.position.y = hop * 0.72;
+      fig.rotation.y = -u * Math.PI * 2;
+      if (parts.tail) parts.tail.rotation.z = Math.sin(u * Math.PI * 12) * 0.65;
+    } else if (id === 'ahiru') {
+      // Duck: joyful wing-flapping waddle hop!
+      const hops = Math.abs(Math.sin(u * Math.PI * 2));
+      fig.position.y = hops * 0.52;
+      fig.rotation.z = Math.sin(u * Math.PI * 4) * 0.24;
+      if (parts.wings) {
+        const flap = Math.abs(Math.sin(u * Math.PI * 10)) * 1.1;
+        parts.wings[0].rotation.z = flap;
+        parts.wings[1].rotation.z = -flap;
+      }
     } else if (id === 'kaeru') {
       // Frog: huge springy frog jump + extended hind legs + puffed throat!
       const jump = Math.sin(u * Math.PI);
@@ -911,6 +1098,21 @@ export function getAnimalSvg(animalId) {
         <ellipse cx="18" cy="22" rx="11.5" ry="9" fill="#52B666"/>
         <ellipse cx="18" cy="25" rx="7.5" ry="4.5" fill="#E0F5BE"/>
         <path d="M13 21.5C15 23.5 21 23.5 23 21.5" stroke="#1B2230" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>`;
+    case 'kitsune':
+      return `<svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M7 14L10 4L16 11H20L26 4L29 14L18 30L7 14Z" fill="#E86E2C"/>
+        <path d="M10 20L18 30L26 20L18 22L10 20Z" fill="#FFF7EB"/>
+        <circle cx="13.5" cy="17.5" r="1.9" fill="#1B2230"/>
+        <circle cx="22.5" cy="17.5" r="1.9" fill="#1B2230"/>
+        <circle cx="18" cy="24" r="2" fill="#1B2230"/>
+      </svg>`;
+    case 'ahiru':
+      return `<svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <circle cx="18" cy="19" r="10.5" fill="#FAD548"/>
+        <circle cx="14" cy="17" r="1.9" fill="#1B2230"/>
+        <circle cx="22" cy="17" r="1.9" fill="#1B2230"/>
+        <rect x="13" y="21" width="10" height="4.5" rx="2.2" fill="#F28729"/>
       </svg>`;
     default:
       return '';
