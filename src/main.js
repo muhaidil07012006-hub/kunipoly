@@ -7,13 +7,16 @@ import {
   PLAYER_COLORS,
   BOARD_TILES,
   COLOR_GROUPS,
+  COMMAND_CARDS,
   JAIL_BAIL,
 } from './data/boardData.js';
 import { getAnimalSvg } from './three/animalFactory.js';
+import { getCountryArtDataUrl } from './three/boardTextures.js';
 import { SceneManager } from './three/sceneManager.js';
 import { MonopolyEngine } from './game/engine.js';
 import { MultiplayerManager } from './net/multiplayer.js';
 import { sound } from './audio/sound.js';
+import { MusicJukebox } from './audio/jukebox.js';
 
 // ==================== APP STATE ====================
 const app = {
@@ -83,6 +86,26 @@ const dom = {
   hudRoomCode: $('hud-room-code'),
   btnHudCopy: $('btn-hud-copy'),
   hudPotAmount: $('hud-pot-amount'),
+  btnToggleMusic: $('btn-toggle-music'),
+  musicQueueBadge: $('music-queue-badge'),
+  musicDrawer: $('music-drawer'),
+  btnCloseMusic: $('btn-close-music'),
+  musicAddForm: $('music-add-form'),
+  musicUrlInput: $('music-url-input'),
+  musicError: $('music-error'),
+  musicPlayerMount: $('music-player-mount'),
+  btnMusicPrev: $('btn-music-prev'),
+  btnMusicPlayPause: $('btn-music-playpause'),
+  btnMusicNext: $('btn-music-next'),
+  musicQueueList: $('music-queue-list'),
+  chanceHudWidget: $('chance-hud-widget'),
+  chanceHudEyebrow: $('chance-hud-eyebrow'),
+  chanceHudTitle: $('chance-hud-title'),
+  chanceHudDesc: $('chance-hud-desc'),
+  btnOpenDeckList: $('btn-open-deck-list'),
+  modalDeckList: $('modal-deck-list'),
+  btnCloseDeckList: $('btn-close-deck-list'),
+  deckListGrid: $('deck-list-grid'),
   btnCamMode: $('btn-cam-mode'),
   camModeLabel: $('cam-mode-label'),
   btnToggleSound: $('btn-toggle-sound'),
@@ -118,6 +141,8 @@ const dom = {
   buyDeedBanner: $('buy-deed-banner'),
   buyDeedGroup: $('buy-deed-group'),
   buyDeedCode: $('buy-deed-code'),
+  buyArtWrap: $('buy-art-wrap'),
+  buyLandmarkArt: $('buy-landmark-art'),
   buyModalTitle: $('buy-modal-title'),
   buyPrice: $('buy-price'),
   buyRentTable: $('buy-rent-table'),
@@ -151,6 +176,11 @@ const dom = {
 // ==================== CORE INSTANCES ====================
 const scene = new SceneManager(dom.canvasContainer, {
   onTileClick: (tileIndex) => showTileInspector(tileIndex),
+});
+
+const jukebox = new MusicJukebox({
+  playerMountEl: dom.musicPlayerMount,
+  onUpdate: (musicState) => renderMusicQueue(musicState),
 });
 
 const engine = new MonopolyEngine({
@@ -724,6 +754,7 @@ async function playEvent(event, snapshot) {
 
     case 'CARD_DRAWN': {
       renderHUD();
+      updateChanceHudWidget(event.card, active);
       openChanceCardModal(event.card, active);
       scheduleBotIfNeeded(1350);
       return;
@@ -986,6 +1017,15 @@ function openBuyModal(tileIndex) {
   dom.buyDeedGroup.textContent = groupInfo ? groupInfo.name : 'BANDARA INTERNASIONAL';
   dom.buyDeedCode.textContent = tile.code;
   dom.buyModalTitle.textContent = tile.name;
+
+  if (tile.type === 'country') {
+    dom.buyLandmarkArt.src = getCountryArtDataUrl(tile.code);
+    dom.buyLandmarkArt.alt = `Ilustrasi landmark ${tile.name}`;
+    dom.buyArtWrap.hidden = false;
+  } else {
+    dom.buyArtWrap.hidden = true;
+  }
+
   dom.buyPrice.textContent = `$${tile.price}`;
   dom.buyPlayerCash.textContent = `$${active.cash.toLocaleString('en-US')}`;
 
@@ -1146,8 +1186,14 @@ function showTileInspector(tileIndex) {
     rowsHtml = `<div class="inspector-row"><span>Efek</span><strong>${escapeHtml(tile.sub || tile.name)}</strong></div>`;
   }
 
+  const artHtml =
+    tile.type === 'country'
+      ? `<img class="inspector-art-img" src="${getCountryArtDataUrl(tile.code)}" alt="Landmark ${escapeHtml(tile.name)}" />`
+      : '';
+
   dom.inspectorContent.innerHTML = `
     <div class="inspector-band" style="background:${bandColor}"></div>
+    ${artHtml}
     <h4 class="inspector-name">${escapeHtml(tile.name)}</h4>
     <p class="inspector-sub">${group ? group.name : tile.code}</p>
     <div class="inspector-rows">${rowsHtml}</div>
@@ -1221,9 +1267,139 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+// ==================== CHANCE HUD & MUSIC JUKEBOX ====================
+
+function updateChanceHudWidget(card, activePlayer) {
+  if (!card) return;
+  const deckLabel = card.deck === 'takdir' ? 'KARTU TAKDIR' : 'KARTU KESEMPATAN';
+  dom.chanceHudEyebrow.textContent = `${deckLabel} · ${activePlayer?.name || ''}`;
+  dom.chanceHudTitle.textContent = card.title;
+  dom.chanceHudDesc.textContent = card.desc;
+  dom.chanceHudWidget.classList.remove('pulse');
+  void dom.chanceHudWidget.offsetWidth;
+  dom.chanceHudWidget.classList.add('pulse');
+  setTimeout(() => dom.chanceHudWidget.classList.remove('pulse'), 2400);
+}
+
+function renderDeckListModal() {
+  dom.deckListGrid.innerHTML = COMMAND_CARDS.map((c) => {
+    const isTakdir = c.deck === 'takdir';
+    return `
+      <div class="prop-manage-card">
+        <div class="prop-card-head">
+          <div class="prop-title-wrap">
+            <span class="prop-color-dot" style="background:${isTakdir ? '#E04738' : '#EBAA36'}"></span>
+            <span>${escapeHtml(c.title)}</span>
+          </div>
+          <span class="prop-level-tag">${isTakdir ? 'Takdir' : 'Kesempatan'}</span>
+        </div>
+        <p style="margin:0;font-size:0.78rem;color:var(--text-muted);line-height:1.45">${escapeHtml(c.desc)}</p>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderMusicQueue(musicState) {
+  const { queue, currentIndex, currentTrack, isPlaying } = musicState;
+
+  if (queue.length > 0) {
+    dom.musicQueueBadge.hidden = false;
+    dom.musicQueueBadge.textContent = String(queue.length);
+  } else {
+    dom.musicQueueBadge.hidden = true;
+    dom.musicPlayerMount.innerHTML =
+      '<div class="music-empty-player">Tempel link YouTube atau Spotify di atas untuk memutar musik bebas selama main.</div>';
+  }
+
+  dom.btnMusicPrev.disabled = queue.length < 2;
+  dom.btnMusicNext.disabled = queue.length < 2;
+  const isYt = currentTrack?.source === 'youtube';
+  dom.btnMusicPlayPause.disabled = !isYt;
+  dom.btnMusicPlayPause.textContent = isYt
+    ? isPlaying
+      ? 'Pause'
+      : 'Play'
+    : currentTrack?.source === 'spotify'
+      ? 'Kontrol di Spotify'
+      : 'Play / Pause';
+
+  dom.musicQueueList.innerHTML = queue
+    .map(
+      (item, idx) => `
+      <li class="music-queue-item ${idx === currentIndex ? 'playing' : ''}">
+        <span class="music-source-tag ${item.source}">${item.source === 'youtube' ? 'YT' : 'SP'}</span>
+        <button type="button" class="music-track-btn" data-play-idx="${idx}" title="${escapeHtml(item.title)}">
+          ${idx === currentIndex ? '▶ ' : ''}${escapeHtml(item.title)}
+        </button>
+        <button type="button" class="music-remove-btn" data-remove-idx="${idx}" aria-label="Hapus dari antrian">&times;</button>
+      </li>
+    `
+    )
+    .join('');
+
+  dom.musicQueueList.querySelectorAll('[data-play-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => jukebox.playIndex(Number(btn.dataset.playIdx)));
+  });
+  dom.musicQueueList.querySelectorAll('[data-remove-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => jukebox.removeAt(Number(btn.dataset.removeIdx)));
+  });
+}
+
 // ==================== BIND HUD BUTTONS ====================
 
 function bindHudEvents() {
+  // Music Jukebox Controls
+  dom.btnToggleMusic.addEventListener('click', () => {
+    const opening = dom.musicDrawer.hidden;
+    dom.musicDrawer.hidden = !opening;
+    dom.btnToggleMusic.setAttribute('aria-expanded', String(opening));
+  });
+  dom.btnCloseMusic.addEventListener('click', () => {
+    dom.musicDrawer.hidden = true;
+    dom.btnToggleMusic.setAttribute('aria-expanded', 'false');
+  });
+  dom.musicAddForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    dom.musicError.hidden = true;
+    const url = dom.musicUrlInput.value.trim();
+    if (!url) return;
+    try {
+      await jukebox.addUrl(url);
+      dom.musicUrlInput.value = '';
+      showToast('Lagu ditambahkan ke antrian musik!', 'positive');
+    } catch (err) {
+      dom.musicError.textContent = err.message;
+      dom.musicError.hidden = false;
+    }
+  });
+  document.querySelectorAll('.preset-chip').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      dom.musicError.hidden = true;
+      try {
+        await jukebox.addUrl(btn.dataset.url, btn.dataset.title);
+        showToast(`Ditambahkan: ${btn.dataset.title}`, 'amber');
+      } catch (err) {
+        dom.musicError.textContent = err.message;
+        dom.musicError.hidden = false;
+      }
+    });
+  });
+  dom.btnMusicPrev.addEventListener('click', () => jukebox.prev());
+  dom.btnMusicNext.addEventListener('click', () => jukebox.next());
+  dom.btnMusicPlayPause.addEventListener('click', () => jukebox.togglePlayPause());
+
+  // Chance Deck Reference Modal
+  dom.btnOpenDeckList.addEventListener('click', () => {
+    renderDeckListModal();
+    dom.modalDeckList.hidden = false;
+  });
+  dom.btnCloseDeckList.addEventListener('click', () => {
+    dom.modalDeckList.hidden = true;
+  });
+  dom.modalDeckList.addEventListener('click', (e) => {
+    if (e.target === dom.modalDeckList) dom.modalDeckList.hidden = true;
+  });
+
   dom.btnRollDice.addEventListener('click', () => dispatchAction('ROLL'));
   dom.btnJailBail.addEventListener('click', () => dispatchAction('PAY_BAIL'));
   dom.btnJailCard.addEventListener('click', () => dispatchAction('USE_JAIL_CARD'));

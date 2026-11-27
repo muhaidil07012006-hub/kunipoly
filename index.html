@@ -257,6 +257,13 @@
       </div>
 
       <div class="topbar-right">
+        <button id="btn-toggle-music" class="icon-btn" title="Antrian Musik YouTube & Spotify" aria-label="Buka antrian musik" aria-expanded="false">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
+          </svg>
+          <span class="btn-label-desktop">Musik</span>
+          <span id="music-queue-badge" class="music-badge" hidden>0</span>
+        </button>
         <button id="btn-cam-mode" class="icon-btn" title="Ganti sudut kamera" aria-label="Ganti sudut kamera">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>
@@ -284,9 +291,77 @@
       </div>
     </header>
 
-    <!-- Left Rail: Player Cards -->
-    <aside class="hud-players" id="hud-players-list" aria-label="Daftar pemain">
-      <!-- Populated dynamically -->
+    <!-- Left Rail: Player Cards + On-Screen Kartu Kesempatan Widget -->
+    <aside class="hud-left-rail">
+      <div class="hud-players" id="hud-players-list" aria-label="Daftar pemain">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- Persistent On-Screen Kartu Kesempatan Display -->
+      <section class="chance-hud-card" id="chance-hud-widget" aria-label="Kartu Kesempatan">
+        <div class="chance-hud-top">
+          <span class="chance-hud-seal" aria-hidden="true">命</span>
+          <div class="chance-hud-meta">
+            <span class="chance-hud-eyebrow" id="chance-hud-eyebrow">KARTU KESEMPATAN</span>
+            <strong class="chance-hud-title" id="chance-hud-title">16 Kartu Siap Diacak</strong>
+          </div>
+          <button id="btn-open-deck-list" class="chip-action" title="Lihat semua kartu kesempatan" aria-label="Lihat daftar kartu kesempatan">
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+            </svg>
+          </button>
+        </div>
+        <p class="chance-hud-desc" id="chance-hud-desc">
+          Mendarat di petak <strong>Kesempatan (?)</strong> atau <strong>Takdir (!)</strong> untuk membalik kartu perintah!
+        </p>
+      </section>
+    </aside>
+
+    <!-- Collapsible Music Queue Drawer (YouTube & Spotify) -->
+    <aside id="music-drawer" class="music-drawer" aria-label="Antrian Musik YouTube dan Spotify" hidden>
+      <div class="music-header">
+        <div>
+          <strong class="music-title">Antrian Musik</strong>
+          <span class="music-sub">YouTube &amp; Spotify</span>
+        </div>
+        <button id="btn-close-music" class="chip-action" aria-label="Tutup panel musik">&times;</button>
+      </div>
+
+      <form id="music-add-form" class="music-add-form">
+        <input
+          type="url"
+          id="music-url-input"
+          class="music-input"
+          placeholder="Tempel link YouTube / Spotify..."
+          autocomplete="off"
+        />
+        <button type="submit" class="btn btn-primary btn-sm">+ Antri</button>
+      </form>
+      <p id="music-error" class="music-error" hidden></p>
+
+      <div class="music-presets">
+        <button type="button" class="preset-chip" data-url="https://www.youtube.com/watch?v=jfKfPfyJRdk" data-title="Lofi Girl — Beats to Relax">
+          + Lofi Chill
+        </button>
+        <button type="button" class="preset-chip" data-url="https://www.youtube.com/watch?v=5qap5aO4i9A" data-title="Kyoto Lo-Fi Study Radio">
+          + Kyoto Vibes
+        </button>
+      </div>
+
+      <!-- Active Embed Player Container (YouTube IFrame API / Spotify Embed) -->
+      <div id="music-player-mount" class="music-player-mount">
+        <div class="music-empty-player">Tempel link YouTube atau Spotify di atas untuk memutar musik bebas selama main.</div>
+      </div>
+
+      <div class="music-controls">
+        <button id="btn-music-prev" class="btn btn-ghost btn-sm" title="Lagu sebelumnya" disabled>Prev</button>
+        <button id="btn-music-playpause" class="btn btn-accent btn-sm" disabled>Play / Pause</button>
+        <button id="btn-music-next" class="btn btn-ghost btn-sm" title="Lagu berikutnya" disabled>Next</button>
+      </div>
+
+      <ul id="music-queue-list" class="music-queue-list">
+        <!-- Populated dynamically -->
+      </ul>
     </aside>
 
     <!-- Right Rail: Activity Log & Mini Chat -->
@@ -370,6 +445,9 @@
         <span class="deed-group-label" id="buy-deed-group">ASIA TIMUR</span>
         <span class="deed-flag" id="buy-deed-code">JP</span>
       </div>
+      <div class="deed-art-wrap" id="buy-art-wrap" hidden>
+        <img id="buy-landmark-art" class="deed-art-img" alt="Ilustrasi landmark negara" />
+      </div>
       <div class="deed-body">
         <h3 id="buy-modal-title" class="deed-title">Jepang</h3>
         <div class="deed-price-row">
@@ -443,6 +521,22 @@
           <li><strong>Parkir Bebas:</strong> Semua uang Pajak masuk ke tabungan Parkir Bebas. Pemain yang mendarat di sana memborong seluruh tabungannya!</li>
           <li><strong>Kontrol 3D:</strong> Seret papan untuk memutar sudut pandang, scroll/pinch untuk zoom, dan klik petak mana saja untuk melihat detail sewanya.</li>
         </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chance Deck Reference Modal -->
+  <div id="modal-deck-list" class="modal-scrim" role="dialog" aria-modal="true" aria-labelledby="deck-modal-title" hidden>
+    <div class="modal-card wide-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="deck-modal-title">Daftar 16 Kartu Kesempatan &amp; Takdir</h3>
+          <p class="modal-sub">Kartu diacak otomatis saat pemain mendarat di petak Kesempatan (?) atau Takdir (!).</p>
+        </div>
+        <button id="btn-close-deck-list" class="icon-btn" aria-label="Tutup daftar kartu">&times;</button>
+      </div>
+      <div id="deck-list-grid" class="props-grid">
+        <!-- Populated dynamically -->
       </div>
     </div>
   </div>

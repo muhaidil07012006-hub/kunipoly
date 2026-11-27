@@ -4,32 +4,32 @@
    ========================================================================== */
 
 :root {
-  --bg-sumi: #0e131d;
-  --bg-indigo: #161e2e;
-  --surface-lacquer: rgba(18, 24, 36, 0.86);
-  --surface-lacquer-solid: #151c29;
-  --surface-elevated: rgba(27, 35, 52, 0.92);
-  --surface-washi: #f5f0e6;
-  --surface-washi-soft: #ebe3d3;
+  --bg-sumi: #c8dcf0;
+  --bg-indigo: #dce8f5;
+  --surface-lacquer: rgba(25, 34, 52, 0.84);
+  --surface-lacquer-solid: #1b2538;
+  --surface-elevated: rgba(34, 46, 70, 0.92);
+  --surface-washi: #fffdf7;
+  --surface-washi-soft: #f3ecdd;
 
-  --text-light: #f4f1ea;
-  --text-muted: #a6b0c3;
-  --text-ink: #1b2230;
-  --text-ink-muted: #556075;
+  --text-light: #fcfaf4;
+  --text-muted: #c6d0e0;
+  --text-ink: #1b2434;
+  --text-ink-muted: #4f5d75;
 
-  --accent-vermilion: #e04f3e;
-  --accent-vermilion-hover: #c93d2d;
-  --accent-amber: #e9a83b;
-  --accent-amber-hover: #d39224;
-  --accent-matcha: #4e9f76;
-  --accent-indigo: #4b79c9;
+  --accent-vermilion: #e04738;
+  --accent-vermilion-hover: #c93729;
+  --accent-amber: #ebaa36;
+  --accent-amber-hover: #d6941f;
+  --accent-matcha: #4ca375;
+  --accent-indigo: #3f7ac7;
 
-  --border-subtle: rgba(244, 241, 234, 0.13);
-  --border-strong: rgba(244, 241, 234, 0.24);
-  --border-washi: rgba(27, 34, 48, 0.12);
+  --border-subtle: rgba(255, 253, 247, 0.22);
+  --border-strong: rgba(255, 253, 247, 0.36);
+  --border-washi: rgba(27, 36, 52, 0.14);
 
-  --shadow-lg: 0 22px 50px rgba(5, 8, 15, 0.55);
-  --shadow-md: 0 10px 28px rgba(5, 8, 15, 0.38);
+  --shadow-lg: 0 20px 44px rgba(24, 34, 54, 0.34);
+  --shadow-md: 0 10px 24px rgba(24, 34, 54, 0.26);
 
   --radius-sm: 10px;
   --radius-md: 16px;
@@ -253,8 +253,8 @@ button, input {
   align-items: center;
   justify-content: center;
   padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
-  background: radial-gradient(circle at 50% 25%, rgba(14, 19, 29, 0.42), rgba(10, 14, 22, 0.82));
-  backdrop-filter: blur(8px);
+  background: radial-gradient(circle at 50% 20%, rgba(25, 36, 58, 0.32), rgba(20, 30, 48, 0.62));
+  backdrop-filter: blur(6px);
   overflow-y: auto;
 }
 
@@ -730,7 +730,10 @@ button, input {
 }
 
 .hud-topbar,
+.hud-left-rail,
 .hud-players,
+.chance-hud-card,
+.music-drawer,
 .hud-log-panel,
 .hud-action-dock,
 .tile-inspector {
@@ -854,15 +857,313 @@ button, input {
   color: #ff9c91;
 }
 
-/* Left Rail: Player Cards */
-.hud-players {
+/* Left Rail: Player Cards + On-Screen Kartu Kesempatan */
+.hud-left-rail {
   position: fixed;
   top: 70px;
   left: 14px;
-  width: 228px;
+  width: 236px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  max-height: calc(100vh - 165px);
+}
+
+.hud-players {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chance-hud-card {
+  padding: 12px 13px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 252, 244, 0.94);
+  color: var(--text-ink);
+  border: 2px solid var(--accent-amber);
+  box-shadow: var(--shadow-md);
+  transition: transform 200ms var(--ease-out), box-shadow 200ms ease;
+}
+
+.chance-hud-card.pulse {
+  box-shadow: 0 0 0 4px rgba(235, 170, 54, 0.45), var(--shadow-md);
+}
+
+.chance-hud-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 6px;
+}
+
+.chance-hud-seal {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: rgba(224, 71, 56, 0.14);
+  border: 1.8px solid var(--accent-vermilion);
+  color: var(--accent-vermilion);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1rem;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.chance-hud-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.chance-hud-eyebrow {
+  display: block;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  color: var(--accent-vermilion);
+}
+
+.chance-hud-title {
+  display: block;
+  font-size: 0.84rem;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chance-hud-card .chip-action {
+  color: var(--text-ink-muted);
+}
+
+.chance-hud-desc {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.42;
+  color: var(--text-ink-muted);
+}
+
+/* Music Queue Drawer (YouTube & Spotify) */
+.music-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent-amber);
+  color: #1b1408;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.music-drawer {
+  position: fixed;
+  top: 68px;
+  right: 14px;
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 165px);
+  z-index: 28;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-lacquer-solid);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-lg);
+  overflow-y: auto;
+  animation: fadeSlideUp 180ms var(--ease-out);
+}
+
+.music-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.music-title {
+  display: block;
+  font-size: 0.94rem;
+  color: var(--surface-washi);
+}
+
+.music-sub {
+  font-size: 0.72rem;
+  color: var(--accent-amber);
+  font-weight: 700;
+}
+
+.music-add-form {
+  display: flex;
+  gap: 6px;
+}
+
+.music-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: rgba(10, 15, 25, 0.6);
+  color: var(--text-light);
+  font-size: 0.8rem;
+}
+
+.music-input:focus {
+  outline: none;
+  border-color: var(--accent-amber);
+}
+
+.music-error {
+  margin: 0;
+  font-size: 0.76rem;
+  color: #ffb1a8;
+  font-weight: 600;
+}
+
+.music-presets {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.preset-chip {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(255, 253, 247, 0.08);
+  color: var(--text-light);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.preset-chip:hover {
+  border-color: var(--accent-amber);
+  background: rgba(235, 170, 54, 0.16);
+}
+
+.music-player-mount {
+  min-height: 152px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(9, 13, 22, 0.65);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.music-empty-player {
+  padding: 16px;
+  text-align: center;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.music-controls {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 1fr;
+  gap: 6px;
+}
+
+.music-queue-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 165px;
+  overflow-y: auto;
+}
+
+.music-queue-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid transparent;
+  font-size: 0.78rem;
+}
+
+.music-queue-item.playing {
+  border-color: var(--accent-amber);
+  background: rgba(235, 170, 54, 0.14);
+}
+
+.music-source-tag {
+  font-size: 0.64rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+
+.music-source-tag.youtube {
+  background: rgba(224, 71, 56, 0.25);
+  color: #ffb1a8;
+}
+
+.music-source-tag.spotify {
+  background: rgba(76, 163, 117, 0.28);
+  color: #98ebc0;
+}
+
+.music-track-btn {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  color: var(--text-light);
+  text-align: left;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.music-remove-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 1rem;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.music-remove-btn:hover {
+  color: #ff9e94;
+}
+
+/* Landmark Art inside Buy Deed & Inspector */
+.deed-art-wrap {
+  padding: 14px 20px 0;
+}
+
+.deed-art-img,
+.inspector-art-img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 12px;
+  border: 1px solid var(--border-washi);
+}
+
+.inspector-art-img {
+  margin-bottom: 8px;
 }
 
 .player-card {
@@ -1605,14 +1906,22 @@ button, input {
     display: none;
   }
 
-  .hud-players {
+  .hud-left-rail {
     top: 62px;
     left: 10px;
     right: 10px;
     width: auto;
+    max-height: none;
+  }
+
+  .hud-players {
     flex-direction: row;
     overflow-x: auto;
     gap: 8px;
+  }
+
+  .chance-hud-card {
+    display: none;
   }
 
   .player-card {

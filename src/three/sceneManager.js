@@ -1,13 +1,13 @@
 // ==========================================================================
-// KuniPoly 3D World — Modern Japanese Environment + 28-Tile World Board
-// Features: Fuji silhouette, Torii gate, glowing Chochin lanterns, drifting Sakura petals,
-// 3D animal pawns with parabolic hop & idle breathing, 3D bouncing dice, pop-in houses/hotels.
+// KuniPoly 3D World — Bright Luminous Japanese Spring/Sunset Atmosphere
+// Features: Sky dome gradient, Mount Fuji, Torii gate, Hinoki wood frame,
+// 3D Chance Card decks on board, drifting Sakura petals, living articulated animals.
 // ==========================================================================
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { BOARD_TILES } from '../data/boardData.js';
-import { createAnimalPawn } from './animalFactory.js';
+import { createAnimalPawn, animateLivingAnimal } from './animalFactory.js';
 import {
   createTileTexture,
   createCenterBoardTexture,
@@ -15,7 +15,7 @@ import {
 } from './boardTextures.js';
 
 const TILE_SIZE = 2.05;
-const GRID_N = 8; // 8x8 perimeter = 28 tiles (indices 0..27)
+const GRID_N = 8;
 const BOARD_SPAN = GRID_N * TILE_SIZE;
 const BOARD_HALF = BOARD_SPAN / 2;
 
@@ -34,8 +34,6 @@ function tileIndexToWorld(index) {
   return { x, z, rotY };
 }
 
-// Target Euler rotation so the requested dice number faces straight UP (+Y)
-// Matches faceNumbers = [3, 4, 1, 6, 2, 5] for [+x, -x, +y, -y, +z, -z]
 function getDiceTargetEuler(val) {
   switch (val) {
     case 1: return new THREE.Euler(0, 0, 0);
@@ -48,22 +46,42 @@ function getDiceTargetEuler(val) {
   }
 }
 
+function createJapaneseSkyTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  // Luminous Kyoto Spring Afternoon / Soft Sakura Sunset Sky
+  const g = ctx.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0.0, '#4E82BE');
+  g.addColorStop(0.38, '#8ABAE8');
+  g.addColorStop(0.64, '#F5D6CE');
+  g.addColorStop(0.82, '#FBE2C4');
+  g.addColorStop(1.0, '#DCE8F5');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 512);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export class SceneManager {
   constructor(container, { onTileClick } = {}) {
     this.container = container;
     this.onTileClick = onTileClick;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x0f1626);
-    this.scene.fog = new THREE.FogExp2(0x0f1626, 0.012);
+    this.scene.background = new THREE.Color(0xc8dcf0);
+    this.scene.fog = new THREE.FogExp2(0xdce6f4, 0.0072);
 
     this.camera = new THREE.PerspectiveCamera(
       42,
       container.clientWidth / Math.max(container.clientHeight, 1),
       0.1,
-      180
+      200
     );
-    this.camera.position.set(0, 17.5, 19.5);
+    this.camera.position.set(0, 17.2, 19.2);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setSize(container.clientWidth, container.clientHeight);
@@ -71,7 +89,7 @@ export class SceneManager {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.14;
     container.appendChild(this.renderer.domElement);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -79,18 +97,18 @@ export class SceneManager {
     this.controls.dampingFactor = 0.065;
     this.controls.maxPolarAngle = Math.PI / 2.25;
     this.controls.minPolarAngle = 0.28;
-    this.controls.minDistance = 10;
-    this.controls.maxDistance = 36;
+    this.controls.minDistance = 9.5;
+    this.controls.maxDistance = 35;
     this.controls.target.set(0, 0, 0);
 
-    this.cameraMode = 'isometric'; // 'isometric' | 'follow' | 'topdown'
+    this.cameraMode = 'isometric';
     this.cameraGoalPos = null;
     this.cameraGoalTarget = new THREE.Vector3(0, 0, 0);
 
     this.tileMeshes = [];
-    this.tileExtras = new Map(); // tileIndex -> { ownerMesh, buildingsGroup }
-    this.pawns = new Map(); // playerId -> THREE.Group
-    this.pawnPositions = new Map(); // playerId -> tileIndex
+    this.tileExtras = new Map();
+    this.pawns = new Map();
+    this.pawnPositions = new Map();
     this.sakuraPetals = [];
     this.lanternLights = [];
     this.ripples = [];
@@ -112,105 +130,101 @@ export class SceneManager {
   }
 
   _buildLights() {
-    const hemi = new THREE.HemisphereLight(0xcfe0ff, 0x1c1724, 0.85);
+    // Bright crisp daylight-sunset fill so every tile, landmark, and animal pops!
+    const hemi = new THREE.HemisphereLight(0xf6faff, 0xd8c3a5, 1.35);
     this.scene.add(hemi);
 
-    const key = new THREE.DirectionalLight(0xfff4e2, 1.35);
-    key.position.set(11, 22, 13);
-    key.castShadow = true;
-    key.shadow.mapSize.width = 2048;
-    key.shadow.mapSize.height = 2048;
-    key.shadow.camera.near = 4;
-    key.shadow.camera.far = 52;
-    const d = 14;
-    key.shadow.camera.left = -d;
-    key.shadow.camera.right = d;
-    key.shadow.camera.top = d;
-    key.shadow.camera.bottom = -d;
-    key.shadow.bias = -0.0005;
-    this.scene.add(key);
+    const sun = new THREE.DirectionalLight(0xfff6e5, 1.75);
+    sun.position.set(12, 24, 15);
+    sun.castShadow = true;
+    sun.shadow.mapSize.width = 2048;
+    sun.shadow.mapSize.height = 2048;
+    sun.shadow.camera.near = 4;
+    sun.shadow.camera.far = 56;
+    const d = 15;
+    sun.shadow.camera.left = -d;
+    sun.shadow.camera.right = d;
+    sun.shadow.camera.top = d;
+    sun.shadow.camera.bottom = -d;
+    sun.shadow.bias = -0.0004;
+    this.scene.add(sun);
 
-    // Soft cool moonlight rim from behind Mount Fuji
-    const rim = new THREE.DirectionalLight(0x7aa4f0, 0.55);
-    rim.position.set(-14, 12, -18);
+    // Warm sakura rim light from Mount Fuji horizon
+    const rim = new THREE.DirectionalLight(0xffcfad, 0.72);
+    rim.position.set(-14, 10, -18);
     this.scene.add(rim);
   }
 
   _buildJapaneseAtmosphere() {
-    // 1. Calm Indigo Reflecting Pond / Zen Floor far below the floating board
-    const floor = new THREE.Mesh(
-      new THREE.CircleGeometry(72, 48),
-      new THREE.MeshStandardMaterial({
-        color: 0x0b101b,
-        roughness: 0.35,
-        metalness: 0.45,
-      })
-    );
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.y = -2.2;
-    floor.receiveShadow = true;
-    this.scene.add(floor);
-
-    // 2. Distant Full Moon Glow
-    const moon = new THREE.Mesh(
-      new THREE.CircleGeometry(5.6, 36),
-      new THREE.MeshBasicMaterial({ color: 0xfbe9c6, fog: false })
-    );
-    moon.position.set(-13, 16, -42);
-    this.scene.add(moon);
-
-    const moonHalo = new THREE.Mesh(
-      new THREE.CircleGeometry(9.2, 36),
+    // 1. Bright Kyoto Spring Sky Dome
+    const skyDome = new THREE.Mesh(
+      new THREE.SphereGeometry(95, 32, 20),
       new THREE.MeshBasicMaterial({
-        color: 0xe9a83b,
-        transparent: true,
-        opacity: 0.12,
+        map: createJapaneseSkyTexture(),
+        side: THREE.BackSide,
         fog: false,
       })
     );
-    moonHalo.position.set(-13, 16, -42.2);
-    this.scene.add(moonHalo);
+    this.scene.add(skyDome);
 
-    // 3. Distant Stylized Mount Fuji + Snow Cap
+    // 2. Serene Sunlit Zen Pond / Courtyard Reflection Plane
+    const pond = new THREE.Mesh(
+      new THREE.CircleGeometry(82, 48),
+      new THREE.MeshStandardMaterial({
+        color: 0x6ea0c8,
+        roughness: 0.25,
+        metalness: 0.22,
+      })
+    );
+    pond.rotation.x = -Math.PI / 2;
+    pond.position.y = -2.2;
+    pond.receiveShadow = true;
+    this.scene.add(pond);
+
+    // 3. Soft Glowing Golden Sun behind Fuji
+    const sunDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(5.5, 36),
+      new THREE.MeshBasicMaterial({ color: 0xfff3d4, fog: false })
+    );
+    sunDisc.position.set(-11, 13.5, -42);
+    this.scene.add(sunDisc);
+
+    // 4. Crisp Mount Fuji + Snow Cap
     const fujiGroup = new THREE.Group();
     const fujiBody = new THREE.Mesh(
-      new THREE.ConeGeometry(13.5, 11.5, 28),
-      new THREE.MeshStandardMaterial({ color: 0x223250, roughness: 0.85 })
+      new THREE.ConeGeometry(14.5, 12.2, 32),
+      new THREE.MeshStandardMaterial({ color: 0x4b6a94, roughness: 0.85 })
     );
-    fujiBody.position.set(0, 4.2, 0);
+    fujiBody.position.set(0, 4.1, 0);
     fujiGroup.add(fujiBody);
 
     const fujiSnow = new THREE.Mesh(
-      new THREE.ConeGeometry(4.5, 3.85, 28),
-      new THREE.MeshStandardMaterial({
-        color: 0xeaf0fa,
-        emissive: 0x3b4d70,
-        emissiveIntensity: 0.25,
-        roughness: 0.55,
-      })
+      new THREE.ConeGeometry(4.85, 4.1, 32),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 })
     );
-    fujiSnow.position.set(0, 8.15, 0);
+    fujiSnow.position.set(0, 8.35, 0);
     fujiGroup.add(fujiSnow);
 
-    fujiGroup.position.set(6.5, -2.2, -26.5);
+    fujiGroup.position.set(6.5, -2.2, -28);
     this.scene.add(fujiGroup);
 
-    // Layered side ridges
-    const ridgeMat = new THREE.MeshStandardMaterial({ color: 0x121a2b, roughness: 0.95 });
-    [[-22, -32, 12, 7.5], [25, -31, 13, 8.2]].forEach(([x, z, r, h]) => {
-      const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 16), ridgeMat);
+    // Distant layered soft hills
+    const hillMat = new THREE.MeshStandardMaterial({ color: 0x6789a8, roughness: 0.9 });
+    [[-22, -31, 13, 6.8], [26, -30, 14, 7.6]].forEach(([x, z, r, h]) => {
+      const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 20), hillMat);
       m.position.set(x, -2.2 + h / 2, z);
       this.scene.add(m);
     });
 
-    // 4. Stylized Vermilion Torii Gate framing the distant horizon
+    // 5. Vibrant Vermilion Torii Gate framing the far edge
     const torii = new THREE.Group();
-    const vermilionMat = new THREE.MeshStandardMaterial({ color: 0xd64536, roughness: 0.45 });
-    const darkRoofMat = new THREE.MeshStandardMaterial({ color: 0x1b202b, roughness: 0.55 });
+    const vermilionMat = new THREE.MeshStandardMaterial({ color: 0xe04233, roughness: 0.4 });
+    const darkRoofMat = new THREE.MeshStandardMaterial({ color: 0x262d3d, roughness: 0.5 });
 
     [-3.6, 3.6].forEach((x) => {
       const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 7.2, 14), vermilionMat);
       pillar.position.set(x, 1.4, 0);
+      pillar.castShadow = true;
       torii.add(pillar);
     });
 
@@ -230,18 +244,42 @@ export class SceneManager {
     plaque.position.set(0, 4.4, 0);
     torii.add(plaque);
 
-    torii.position.set(0, -1.5, -16.8);
+    torii.position.set(0, -1.5, -16.2);
     this.scene.add(torii);
 
-    // 5. Four Corner Chochin Lantern Posts around the board (Warm Amber Glow)
-    const postMat = new THREE.MeshStandardMaterial({ color: 0x201a1b, roughness: 0.55 });
-    const lanternPaper = new THREE.MeshStandardMaterial({
-      color: 0xffd28a,
-      emissive: 0xf08c2b,
-      emissiveIntensity: 1.5,
-      roughness: 0.4,
+    // 6. Stylized Sakura Blossom Trees flanking the Torii gate
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3e32, roughness: 0.85 });
+    const blossomMat1 = new THREE.MeshStandardMaterial({ color: 0xffb7cc, roughness: 0.65 });
+    const blossomMat2 = new THREE.MeshStandardMaterial({ color: 0xffd1df, roughness: 0.65 });
+
+    [[-11.5, -13.5], [11.5, -13.5]].forEach(([tx, tz]) => {
+      const tree = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 4.2, 10), trunkMat);
+      trunk.position.y = 1.2;
+      tree.add(trunk);
+      [
+        [0, 3.8, 0, 2.2, blossomMat1],
+        [-1.3, 3.3, 0.4, 1.5, blossomMat2],
+        [1.3, 3.4, -0.3, 1.6, blossomMat2],
+        [0.2, 4.8, 0.2, 1.4, blossomMat1],
+      ].forEach(([cx, cy, cz, r, m]) => {
+        const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), m);
+        puff.position.set(cx, cy, cz);
+        tree.add(puff);
+      });
+      tree.position.set(tx, -1.4, tz);
+      this.scene.add(tree);
     });
-    const cornerDist = BOARD_HALF + 2.3;
+
+    // 7. Four Corner Chochin Lantern Posts around the board
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x3b2c26, roughness: 0.55 });
+    const lanternPaper = new THREE.MeshStandardMaterial({
+      color: 0xffe4b3,
+      emissive: 0xf49d37,
+      emissiveIntensity: 0.85,
+      roughness: 0.35,
+    });
+    const cornerDist = BOARD_HALF + 2.2;
     [
       [-cornerDist, -cornerDist],
       [cornerDist, -cornerDist],
@@ -249,30 +287,29 @@ export class SceneManager {
       [cornerDist, cornerDist],
     ].forEach(([lx, lz], idx) => {
       const group = new THREE.Group();
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 3.8, 10), postMat);
-      post.position.y = 0.6;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 3.7, 10), postMat);
+      post.position.y = 0.55;
       group.add(post);
 
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.1, 0.1), postMat);
-      arm.position.set(lx > 0 ? -0.32 : 0.32, 2.45, 0);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.1, 0.1), postMat);
+      arm.position.set(lx > 0 ? -0.32 : 0.32, 2.38, 0);
       group.add(arm);
 
-      const lantern = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.45, 8, 14), lanternPaper);
-      lantern.position.set(lx > 0 ? -0.62 : 0.62, 1.9, 0);
+      const lantern = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.42, 8, 14), lanternPaper);
+      lantern.position.set(lx > 0 ? -0.6 : 0.6, 1.84, 0);
       group.add(lantern);
 
-      const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.12, 12), postMat);
-      capTop.position.set(lx > 0 ? -0.62 : 0.62, 2.38, 0);
+      const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.1, 12), postMat);
+      capTop.position.set(lx > 0 ? -0.6 : 0.6, 2.3, 0);
       group.add(capTop);
 
-      const capBot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.1, 12), postMat);
-      capBot.position.set(lx > 0 ? -0.62 : 0.62, 1.4, 0);
+      const capBot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.09, 12), postMat);
+      capBot.position.set(lx > 0 ? -0.6 : 0.6, 1.38, 0);
       group.add(capBot);
 
-      // Warm point lights on 2 diagonal corners for performance + warm ambiance
       if (idx === 0 || idx === 3) {
-        const pt = new THREE.PointLight(0xffa748, 4.5, 16, 1.5);
-        pt.position.set(lx > 0 ? -0.62 : 0.62, 1.9, 0);
+        const pt = new THREE.PointLight(0xffbc66, 2.4, 14, 1.5);
+        pt.position.set(lx > 0 ? -0.6 : 0.6, 1.84, 0);
         group.add(pt);
         this.lanternLights.push(pt);
       }
@@ -281,13 +318,13 @@ export class SceneManager {
       this.scene.add(group);
     });
 
-    // 6. Floating 3D Sakura Petals drifting lazily through the room
+    // 8. Floating 3D Sakura Petals drifting gently across the bright spring breeze
     const petalGeo = new THREE.CircleGeometry(0.16, 5);
     petalGeo.scale(1.3, 0.72, 1);
     const petalMat = new THREE.MeshBasicMaterial({
-      color: 0xf9b7c8,
+      color: 0xffaec4,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.85,
       side: THREE.DoubleSide,
     });
 
@@ -300,7 +337,7 @@ export class SceneManager {
       );
       p.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
       p.userData = {
-        vx: 0.28 + Math.random() * 0.35,
+        vx: 0.3 + Math.random() * 0.35,
         vy: -(0.22 + Math.random() * 0.26),
         vz: (Math.random() - 0.5) * 0.2,
         rotSpeed: 0.6 + Math.random() * 1.1,
@@ -312,48 +349,69 @@ export class SceneManager {
   }
 
   _buildWorldBoard() {
-    // Dark Lacquer & Brass Outer Platform
+    // Warm Hinoki Wood Tabletop Platform (brighter & richer than dark black!)
     const baseFrame = new THREE.Mesh(
-      new THREE.BoxGeometry(BOARD_SPAN + 1.35, 0.72, BOARD_SPAN + 1.35),
-      new THREE.MeshStandardMaterial({ color: 0x1a202d, roughness: 0.35, metalness: 0.22 })
+      new THREE.BoxGeometry(BOARD_SPAN + 1.4, 0.74, BOARD_SPAN + 1.4),
+      new THREE.MeshStandardMaterial({ color: 0x7a5136, roughness: 0.45, metalness: 0.08 })
     );
-    baseFrame.position.y = -0.38;
+    baseFrame.position.y = -0.39;
     baseFrame.receiveShadow = true;
     baseFrame.castShadow = true;
     this.scene.add(baseFrame);
 
-    // Subtle warm brass trim rim around board frame
+    // Warm gold brass trim rim
     const trim = new THREE.Mesh(
-      new THREE.BoxGeometry(BOARD_SPAN + 1.42, 0.1, BOARD_SPAN + 1.42),
-      new THREE.MeshStandardMaterial({ color: 0xc9963d, roughness: 0.35, metalness: 0.65 })
+      new THREE.BoxGeometry(BOARD_SPAN + 1.46, 0.1, BOARD_SPAN + 1.46),
+      new THREE.MeshStandardMaterial({ color: 0xd9a74a, roughness: 0.3, metalness: 0.55 })
     );
     trim.position.y = -0.04;
     this.scene.add(trim);
 
-    // Center Board Inlay (6x6 inner square)
+    // Center Board Inlay
     const centerSpan = (GRID_N - 2) * TILE_SIZE - 0.06;
     const centerTex = createCenterBoardTexture();
     const centerMesh = new THREE.Mesh(
       new THREE.BoxGeometry(centerSpan, 0.14, centerSpan),
       [
-        new THREE.MeshStandardMaterial({ color: 0x182131 }),
-        new THREE.MeshStandardMaterial({ color: 0x182131 }),
-        new THREE.MeshStandardMaterial({ map: centerTex, roughness: 0.55 }),
-        new THREE.MeshStandardMaterial({ color: 0x182131 }),
-        new THREE.MeshStandardMaterial({ color: 0x182131 }),
-        new THREE.MeshStandardMaterial({ color: 0x182131 }),
+        new THREE.MeshStandardMaterial({ color: 0xd9ccb2 }),
+        new THREE.MeshStandardMaterial({ color: 0xd9ccb2 }),
+        new THREE.MeshStandardMaterial({ map: centerTex, roughness: 0.5 }),
+        new THREE.MeshStandardMaterial({ color: 0xd9ccb2 }),
+        new THREE.MeshStandardMaterial({ color: 0xd9ccb2 }),
+        new THREE.MeshStandardMaterial({ color: 0xd9ccb2 }),
       ]
     );
     centerMesh.position.y = -0.05;
     centerMesh.receiveShadow = true;
     this.scene.add(centerMesh);
 
+    // Decorative physical 3D Card Stacks on KESEMPATAN & KARTU TAKDIR slots!
+    const makeDeckStack = (cx, cz, topColor) => {
+      const stack = new THREE.Mesh(
+        new THREE.BoxGeometry(2.3, 0.24, 1.35),
+        [
+          new THREE.MeshStandardMaterial({ color: 0xf6f0e4 }),
+          new THREE.MeshStandardMaterial({ color: 0xf6f0e4 }),
+          new THREE.MeshStandardMaterial({ color: topColor, roughness: 0.35 }),
+          new THREE.MeshStandardMaterial({ color: 0xf6f0e4 }),
+          new THREE.MeshStandardMaterial({ color: 0xf6f0e4 }),
+          new THREE.MeshStandardMaterial({ color: 0xf6f0e4 }),
+        ]
+      );
+      stack.position.set(cx, 0.14, cz);
+      stack.castShadow = true;
+      stack.receiveShadow = true;
+      this.scene.add(stack);
+    };
+    makeDeckStack(-2.65, 2.78, 0xe89b2d);
+    makeDeckStack(2.65, 2.78, 0xd94436);
+
     // 28 Individual 3D Tiles
-    const sideMat = new THREE.MeshStandardMaterial({ color: 0xd9d1c0, roughness: 0.55 });
+    const sideMat = new THREE.MeshStandardMaterial({ color: 0xe6dcc7, roughness: 0.5 });
     BOARD_TILES.forEach((tile) => {
       const { x, z, rotY } = tileIndexToWorld(tile.index);
       const topTex = createTileTexture(tile);
-      const topMat = new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.45 });
+      const topMat = new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.42 });
 
       const tileGeo = new THREE.BoxGeometry(TILE_SIZE - 0.08, 0.16, TILE_SIZE - 0.08);
       const tileMesh = new THREE.Mesh(tileGeo, [
@@ -368,7 +426,6 @@ export class SceneManager {
       this.scene.add(tileMesh);
       this.tileMeshes.push(tileMesh);
 
-      // Container for dynamic ownership bar & 3D houses/hotel on this tile
       const extraGroup = new THREE.Group();
       extraGroup.position.set(x, 0.06, z);
       extraGroup.rotation.y = rotY;
@@ -389,7 +446,7 @@ export class SceneManager {
     const mats = createDiceMaterials();
     for (let i = 0; i < 2; i++) {
       const die = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.92, 0.92), mats);
-      die.position.set(i === 0 ? -0.78 : 0.78, 0.48, 0.35);
+      die.position.set(i === 0 ? -0.78 : 0.78, 0.48, 0.25);
       die.castShadow = true;
       die.receiveShadow = true;
       this.scene.add(die);
@@ -402,7 +459,6 @@ export class SceneManager {
   syncPlayers(players) {
     const validIds = new Set(players.map((p) => p.id));
 
-    // Remove stale pawns
     for (const [id, mesh] of this.pawns.entries()) {
       if (!validIds.has(id)) {
         this.scene.remove(mesh);
@@ -411,7 +467,6 @@ export class SceneManager {
       }
     }
 
-    // Create missing pawns or update bankrupt visibility
     players.forEach((p) => {
       let pawn = this.pawns.get(p.id);
       if (!pawn) {
@@ -427,7 +482,6 @@ export class SceneManager {
   }
 
   repositionAllPawns(players) {
-    // Group players by tile so multiple pawns on the same tile sit neatly side-by-side
     const buckets = new Map();
     players.forEach((p) => {
       if (p.bankrupt) return;
@@ -447,8 +501,8 @@ export class SceneManager {
           count === 1
             ? [[0, 0.14]]
             : count === 2
-              ? [[-0.42, 0.14], [0.42, 0.14]]
-              : [[-0.45, 0.25], [0.45, 0.25], [0, -0.35]];
+              ? [[-0.44, 0.14], [0.44, 0.14]]
+              : [[-0.45, 0.26], [0.45, 0.26], [0, -0.36]];
 
         const [ox, oz] = offsets[slot] || [0, 0];
         const cos = Math.cos(rotY);
@@ -478,9 +532,6 @@ export class SceneManager {
     }
   }
 
-  /**
-   * Sync ownership markers & 3D Houses (1-3) / Hotel (4) on every property tile
-   */
   syncProperties(properties, players) {
     const colorByPlayer = new Map(players.map((p) => [p.id, p.color]));
 
@@ -493,7 +544,6 @@ export class SceneManager {
       extra.currentOwner = ownerId;
       extra.currentLevel = level;
 
-      // Clear previous owner bar & buildings
       if (extra.ownerBar) {
         extra.group.remove(extra.ownerBar);
         extra.ownerBar = null;
@@ -506,21 +556,19 @@ export class SceneManager {
 
       const ownerColor = new THREE.Color(colorByPlayer.get(ownerId) || '#E04F3E');
 
-      // Glowing colored ownership bar at the outer edge of the tile
       const bar = new THREE.Mesh(
-        new THREE.BoxGeometry(TILE_SIZE - 0.2, 0.07, 0.14),
+        new THREE.BoxGeometry(TILE_SIZE - 0.18, 0.08, 0.15),
         new THREE.MeshStandardMaterial({
           color: ownerColor,
           emissive: ownerColor,
-          emissiveIntensity: 0.35,
+          emissiveIntensity: 0.25,
           roughness: 0.3,
         })
       );
-      bar.position.set(0, 0.035, TILE_SIZE / 2 - 0.14);
+      bar.position.set(0, 0.04, TILE_SIZE / 2 - 0.14);
       extra.group.add(bar);
       extra.ownerBar = bar;
 
-      // Build 3D Houses (1..3) or Golden Hotel Landmark (4)
       if (level >= 1 && level <= 3) {
         const spacing = 0.48;
         const startX = -((level - 1) * spacing) / 2;
@@ -545,7 +593,7 @@ export class SceneManager {
     const g = new THREE.Group();
     const wall = new THREE.Mesh(
       new THREE.BoxGeometry(0.32, 0.24, 0.28),
-      new THREE.MeshStandardMaterial({ color: 0xf7f1e3, roughness: 0.5 })
+      new THREE.MeshStandardMaterial({ color: 0xfffaf0, roughness: 0.45 })
     );
     wall.position.y = 0.12;
     wall.castShadow = true;
@@ -566,19 +614,18 @@ export class SceneManager {
     const g = new THREE.Group();
     const tower = new THREE.Mesh(
       new THREE.BoxGeometry(0.56, 0.62, 0.36),
-      new THREE.MeshStandardMaterial({ color: 0xf5e5bf, roughness: 0.32, metalness: 0.18 })
+      new THREE.MeshStandardMaterial({ color: 0xfff2d6, roughness: 0.3, metalness: 0.15 })
     );
     tower.position.y = 0.31;
     tower.castShadow = true;
     g.add(tower);
 
-    // Pagoda-modern layered gold crown roof
     const crown = new THREE.Mesh(
       new THREE.BoxGeometry(0.66, 0.11, 0.44),
       new THREE.MeshStandardMaterial({
         color: 0xe9a83b,
         emissive: 0x8f5d0e,
-        emissiveIntensity: 0.3,
+        emissiveIntensity: 0.2,
         roughness: 0.25,
         metalness: 0.5,
       })
@@ -596,21 +643,18 @@ export class SceneManager {
     return g;
   }
 
-  /**
-   * 3D Dice Toss & Bounce Animation landing precisely on [d1, d2]
-   */
   animateDiceRoll(d1, d2) {
     return new Promise((resolve) => {
       const duration = 0.92;
       const startTime = performance.now();
       const targets = [getDiceTargetEuler(d1), getDiceTargetEuler(d2)];
       const startPositions = [
-        new THREE.Vector3(-0.9, 0.48, 0.4),
-        new THREE.Vector3(0.9, 0.48, 0.4),
+        new THREE.Vector3(-0.9, 0.48, 0.35),
+        new THREE.Vector3(0.9, 0.48, 0.35),
       ];
       const endPositions = [
-        new THREE.Vector3(-0.82 + (Math.random() - 0.5) * 0.35, 0.48, 0.25 + (Math.random() - 0.5) * 0.4),
-        new THREE.Vector3(0.82 + (Math.random() - 0.5) * 0.35, 0.48, 0.25 + (Math.random() - 0.5) * 0.4),
+        new THREE.Vector3(-0.82 + (Math.random() - 0.5) * 0.35, 0.48, 0.2 + (Math.random() - 0.5) * 0.4),
+        new THREE.Vector3(0.82 + (Math.random() - 0.5) * 0.35, 0.48, 0.2 + (Math.random() - 0.5) * 0.4),
       ];
       const spinTurns = [
         { x: Math.PI * 6, y: Math.PI * 4, z: Math.PI * 4 },
@@ -621,17 +665,13 @@ export class SceneManager {
         const t = Math.min((now - startTime) / (duration * 1000), 1);
         const easeOut = 1 - Math.pow(1 - t, 3);
 
-        // Two natural bounces
         let bounceY = 0;
         if (t < 0.62) {
-          const u = t / 0.62;
-          bounceY = Math.sin(u * Math.PI) * 3.4;
+          bounceY = Math.sin((t / 0.62) * Math.PI) * 3.4;
         } else if (t < 0.86) {
-          const u = (t - 0.62) / 0.24;
-          bounceY = Math.sin(u * Math.PI) * 0.95;
+          bounceY = Math.sin(((t - 0.62) / 0.24) * Math.PI) * 0.95;
         } else {
-          const u = (t - 0.86) / 0.14;
-          bounceY = Math.sin(u * Math.PI) * 0.22;
+          bounceY = Math.sin(((t - 0.86) / 0.14) * Math.PI) * 0.22;
         }
 
         this.diceMeshes.forEach((die, idx) => {
@@ -662,13 +702,18 @@ export class SceneManager {
   }
 
   /**
-   * Animate a pawn hopping step-by-step along pathIndices with squash & stretch + ripple ring!
+   * Living species-specific travel along tiles:
+   * - Rabbit & Frog leap high in springy arcs
+   * - Cat, Dog, Chicken, Panda trot/strut/waddle briskly across with lower natural stride bounce!
    */
   async animatePawnMove(playerId, pathIndices, players, { onStep } = {}) {
     const pawn = this.pawns.get(playerId);
     if (!pawn || !pathIndices.length) return;
 
     pawn.userData.isMoving = true;
+    const gait = pawn.userData.parts?.gait || 'quadruped';
+    const isLeaper = gait === 'hopper' || gait === 'frog';
+    const arcHeight = isLeaper ? 1.25 : 0.42;
 
     for (let s = 0; s < pathIndices.length; s++) {
       const nextTile = pathIndices[s];
@@ -676,7 +721,6 @@ export class SceneManager {
       const startPos = pawn.position.clone();
       const endPos = new THREE.Vector3(dest.x, 0.06, dest.z);
 
-      // Rotate smoothly toward travel direction
       const dx = endPos.x - startPos.x;
       const dz = endPos.z - startPos.z;
       if (Math.hypot(dx, dz) > 0.05) {
@@ -687,44 +731,42 @@ export class SceneManager {
         this.cameraGoalTarget.set(endPos.x * 0.55, 0, endPos.z * 0.55);
       }
 
-      await this._hopOneStep(pawn, startPos, endPos, pathIndices.length > 8 ? 145 : 210);
+      const stepMs = pathIndices.length > 8 ? 160 : 235;
+      await this._stepAnimal(pawn, startPos, endPos, stepMs, arcHeight, isLeaper);
       this.pawnPositions.set(playerId, nextTile);
       this._spawnRipple(endPos.x, endPos.z);
       if (onStep) onStep(nextTile, s);
     }
 
     pawn.userData.isMoving = false;
-    pawn.scale.set(1, 1, 1);
+    pawn.userData.figure.rotation.x = 0;
+    pawn.userData.figure.rotation.z = 0;
     this.repositionAllPawns(players);
   }
 
-  _hopOneStep(pawn, startPos, endPos, durationMs = 210) {
+  _stepAnimal(pawn, startPos, endPos, durationMs, arcHeight, isLeaper) {
     return new Promise((resolve) => {
       const t0 = performance.now();
-      const arcHeight = 1.15;
+      const fig = pawn.userData.figure;
 
       const step = (now) => {
         const t = Math.min((now - t0) / durationMs, 1);
         pawn.position.lerpVectors(startPos, endPos, t);
-        pawn.position.y = 0.06 + Math.sin(t * Math.PI) * arcHeight;
 
-        // Playful squash & stretch for lively animal feel
-        if (t < 0.2) {
-          const u = t / 0.2;
-          pawn.scale.set(1 + 0.12 * (1 - u), 1 - 0.16 * (1 - u), 1 + 0.12 * (1 - u));
-        } else if (t < 0.78) {
-          pawn.scale.set(0.93, 1.12, 0.93);
+        if (isLeaper) {
+          pawn.position.y = 0.06 + Math.sin(t * Math.PI) * arcHeight;
+          fig.rotation.x = -Math.cos(t * Math.PI) * 0.28; // pitch nose up at launch, down at landing
         } else {
-          const u = (t - 0.78) / 0.22;
-          const squash = Math.sin(u * Math.PI) * 0.15;
-          pawn.scale.set(1 + squash, 1 - squash * 1.1, 1 + squash);
+          // Double-step natural gait bounce
+          pawn.position.y = 0.06 + Math.abs(Math.sin(t * Math.PI * 2)) * arcHeight;
+          fig.rotation.x = 0.08; // lean slightly forward while running
         }
 
         if (t < 1) {
           requestAnimationFrame(step);
         } else {
           pawn.position.copy(endPos);
-          pawn.scale.set(1, 1, 1);
+          fig.rotation.x = 0;
           resolve();
         }
       };
@@ -737,9 +779,9 @@ export class SceneManager {
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(0.18, 0.34, 24),
       new THREE.MeshBasicMaterial({
-        color: 0xf7dca0,
+        color: 0xe9a83b,
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.72,
         side: THREE.DoubleSide,
       })
     );
@@ -755,13 +797,13 @@ export class SceneManager {
     this.cameraMode = order[nextIdx];
 
     if (this.cameraMode === 'isometric') {
-      this.cameraGoalPos = new THREE.Vector3(0, 17.5, 19.5);
+      this.cameraGoalPos = new THREE.Vector3(0, 17.2, 19.2);
       this.cameraGoalTarget.set(0, 0, 0);
     } else if (this.cameraMode === 'topdown') {
       this.cameraGoalPos = new THREE.Vector3(0, 26, 2.2);
       this.cameraGoalTarget.set(0, 0, 0);
     } else if (this.cameraMode === 'follow') {
-      this.cameraGoalPos = new THREE.Vector3(0, 12.5, 13.5);
+      this.cameraGoalPos = new THREE.Vector3(0, 12.2, 13.2);
     }
 
     return this.cameraMode;
@@ -781,7 +823,7 @@ export class SceneManager {
     const el = this.renderer.domElement;
     el.addEventListener('pointerdown', (e) => {
       this.pointerDownPos = { x: e.clientX, y: e.clientY };
-      this.cameraGoalPos = null; // user manual orbit takes over immediately
+      this.cameraGoalPos = null;
     });
 
     el.addEventListener('pointerup', (e) => {
@@ -820,32 +862,15 @@ export class SceneManager {
       }
     }
 
-    // 2. Subtle warm lantern flicker
+    // 2. Warm lantern shimmer
     this.lanternLights.forEach((l, i) => {
-      l.intensity = 4.3 + Math.sin(t * 2.7 + i * 2.1) * 0.35;
+      l.intensity = 2.3 + Math.sin(t * 2.5 + i * 2.1) * 0.25;
     });
 
-    // 3. Alive Idle Breathing & Active Turn Bounce for Animal Pawns
+    // 3. Living Articulated Animals Animation (Idle + Locomotion)
     for (const pawn of this.pawns.values()) {
-      if (!pawn.visible || pawn.userData.isMoving) continue;
-      const fig = pawn.userData.figure;
-      const phase = pawn.userData.phase;
-
-      if (pawn.userData.isActive) {
-        // Energetic gentle hop-bob + pulsing aura
-        const pulse = Math.abs(Math.sin(t * 3.4));
-        fig.position.y = 0.06 + pulse * 0.14;
-        fig.rotation.z = Math.sin(t * 3.4) * 0.06;
-        if (pawn.userData.aura) {
-          const s = 1 + Math.sin(t * 4.2) * 0.12;
-          pawn.userData.aura.scale.set(s, s, 1);
-          pawn.userData.aura.material.opacity = 0.55 + Math.sin(t * 4.2) * 0.3;
-        }
-      } else {
-        // Calm subtle breathing
-        fig.position.y = 0.06 + Math.sin(t * 2.0 + phase) * 0.025;
-        fig.rotation.z = 0;
-      }
+      if (!pawn.visible) continue;
+      animateLivingAnimal(pawn, dt, t);
     }
 
     // 4. Landing Ripples
@@ -861,16 +886,15 @@ export class SceneManager {
       } else {
         const s = 1 + p * 2.4;
         r.mesh.scale.set(s, s, 1);
-        r.mesh.material.opacity = (1 - p) * 0.72;
+        r.mesh.material.opacity = (1 - p) * 0.68;
       }
     }
 
-    // 5. Elastic Pop-In for Newly Built 3D Houses / Hotels
+    // 5. Pop-in Houses/Hotels
     for (let i = this.popAnimations.length - 1; i >= 0; i--) {
       const a = this.popAnimations[i];
       a.elapsed += dt;
       const p = Math.min(a.elapsed / a.duration, 1);
-      // Overshoot elastic ease-out
       const s = p === 1 ? 1 : 1 - Math.pow(2, -9 * p) * Math.cos(p * Math.PI * 2.5);
       a.mesh.scale.set(s, s, s);
       if (p >= 1) {
@@ -879,7 +903,7 @@ export class SceneManager {
       }
     }
 
-    // 6. Smooth Camera Transitions
+    // 6. Smooth Camera
     if (this.cameraGoalPos) {
       this.camera.position.lerp(this.cameraGoalPos, 0.06);
       if (this.camera.position.distanceTo(this.cameraGoalPos) < 0.08) {
