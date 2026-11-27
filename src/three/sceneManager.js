@@ -1,7 +1,8 @@
 // ==========================================================================
-// KuniPoly 3D World — Bright Luminous Japanese Spring/Sunset Atmosphere
-// Features: Sky dome gradient, Mount Fuji, Torii gate, Hinoki wood frame,
-// 3D Chance Card decks on board, drifting Sakura petals, living articulated animals.
+// KuniPoly 3D World — Rich Kyoto Sanctuary & Zen Koi Garden
+// Features: 5-Story Pagoda, Vermilion Torii + Arched Bridge, Tea Pavilion,
+// Animated Swimming Koi Fish, Lotus Pads, Bamboo Groves, Sakura Trees,
+// Hanging Festival Lanterns, Mount Fuji, and Articulated Living 3D Animals.
 // ==========================================================================
 
 import * as THREE from 'three';
@@ -51,13 +52,12 @@ function createJapaneseSkyTexture() {
   c.width = 512;
   c.height = 512;
   const ctx = c.getContext('2d');
-  // Luminous Kyoto Spring Afternoon / Soft Sakura Sunset Sky
   const g = ctx.createLinearGradient(0, 0, 0, 512);
-  g.addColorStop(0.0, '#4E82BE');
-  g.addColorStop(0.38, '#8ABAE8');
-  g.addColorStop(0.64, '#F5D6CE');
-  g.addColorStop(0.82, '#FBE2C4');
-  g.addColorStop(1.0, '#DCE8F5');
+  g.addColorStop(0.0, '#4E82BF');
+  g.addColorStop(0.36, '#8BBBE8');
+  g.addColorStop(0.62, '#F7D2CC');
+  g.addColorStop(0.8, '#FDE3C2');
+  g.addColorStop(1.0, '#D9E8F6');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 512, 512);
 
@@ -73,15 +73,15 @@ export class SceneManager {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xc8dcf0);
-    this.scene.fog = new THREE.FogExp2(0xdce6f4, 0.0072);
+    this.scene.fog = new THREE.FogExp2(0xdce6f4, 0.0064);
 
     this.camera = new THREE.PerspectiveCamera(
-      42,
+      43,
       container.clientWidth / Math.max(container.clientHeight, 1),
       0.1,
       200
     );
-    this.camera.position.set(0, 17.2, 19.2);
+    this.camera.position.set(0, 19.2, 22.4);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setSize(container.clientWidth, container.clientHeight);
@@ -95,10 +95,10 @@ export class SceneManager {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.065;
-    this.controls.maxPolarAngle = Math.PI / 2.25;
+    this.controls.maxPolarAngle = Math.PI / 2.22;
     this.controls.minPolarAngle = 0.28;
     this.controls.minDistance = 9.5;
-    this.controls.maxDistance = 35;
+    this.controls.maxDistance = 36;
     this.controls.target.set(0, 0, 0);
 
     this.cameraMode = 'isometric';
@@ -111,6 +111,8 @@ export class SceneManager {
     this.pawnPositions = new Map();
     this.sakuraPetals = [];
     this.lanternLights = [];
+    this.koiFish = [];
+    this.bambooStalks = [];
     this.ripples = [];
     this.popAnimations = [];
     this.diceMeshes = [];
@@ -121,7 +123,7 @@ export class SceneManager {
     this.pointerDownPos = { x: 0, y: 0 };
 
     this._buildLights();
-    this._buildJapaneseAtmosphere();
+    this._buildKyotoSanctuary();
     this._buildWorldBoard();
     this._buildDice();
 
@@ -130,8 +132,7 @@ export class SceneManager {
   }
 
   _buildLights() {
-    // Bright crisp daylight-sunset fill so every tile, landmark, and animal pops!
-    const hemi = new THREE.HemisphereLight(0xf6faff, 0xd8c3a5, 1.35);
+    const hemi = new THREE.HemisphereLight(0xf6faff, 0xd8c3a5, 1.38);
     this.scene.add(hemi);
 
     const sun = new THREE.DirectionalLight(0xfff6e5, 1.75);
@@ -141,7 +142,7 @@ export class SceneManager {
     sun.shadow.mapSize.height = 2048;
     sun.shadow.camera.near = 4;
     sun.shadow.camera.far = 56;
-    const d = 15;
+    const d = 16;
     sun.shadow.camera.left = -d;
     sun.shadow.camera.right = d;
     sun.shadow.camera.top = d;
@@ -149,13 +150,12 @@ export class SceneManager {
     sun.shadow.bias = -0.0004;
     this.scene.add(sun);
 
-    // Warm sakura rim light from Mount Fuji horizon
-    const rim = new THREE.DirectionalLight(0xffcfad, 0.72);
-    rim.position.set(-14, 10, -18);
+    const rim = new THREE.DirectionalLight(0xffcdb0, 0.78);
+    rim.position.set(-14, 11, -18);
     this.scene.add(rim);
   }
 
-  _buildJapaneseAtmosphere() {
+  _buildKyotoSanctuary() {
     // 1. Bright Kyoto Spring Sky Dome
     const skyDome = new THREE.Mesh(
       new THREE.SphereGeometry(95, 32, 20),
@@ -167,180 +167,382 @@ export class SceneManager {
     );
     this.scene.add(skyDome);
 
-    // 2. Serene Sunlit Zen Pond / Courtyard Reflection Plane
+    // 2. Sunlit Zen Koi Pond Plane
     const pond = new THREE.Mesh(
-      new THREE.CircleGeometry(82, 48),
+      new THREE.CircleGeometry(84, 52),
       new THREE.MeshStandardMaterial({
-        color: 0x6ea0c8,
-        roughness: 0.25,
-        metalness: 0.22,
+        color: 0x5c96bd,
+        roughness: 0.22,
+        metalness: 0.26,
       })
     );
     pond.rotation.x = -Math.PI / 2;
-    pond.position.y = -2.2;
+    pond.position.y = -1.65;
     pond.receiveShadow = true;
     this.scene.add(pond);
 
-    // 3. Soft Glowing Golden Sun behind Fuji
+    // 3. Soft Golden Sun + Mount Fuji + Soft Clouds
     const sunDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(5.5, 36),
+      new THREE.CircleGeometry(5.8, 36),
       new THREE.MeshBasicMaterial({ color: 0xfff3d4, fog: false })
     );
-    sunDisc.position.set(-11, 13.5, -42);
+    sunDisc.position.set(-9, 13.5, -40);
     this.scene.add(sunDisc);
 
-    // 4. Crisp Mount Fuji + Snow Cap
     const fujiGroup = new THREE.Group();
     const fujiBody = new THREE.Mesh(
-      new THREE.ConeGeometry(14.5, 12.2, 32),
-      new THREE.MeshStandardMaterial({ color: 0x4b6a94, roughness: 0.85 })
+      new THREE.ConeGeometry(15, 12.6, 32),
+      new THREE.MeshStandardMaterial({ color: 0x486690, roughness: 0.85 })
     );
-    fujiBody.position.set(0, 4.1, 0);
+    fujiBody.position.set(0, 4.4, 0);
     fujiGroup.add(fujiBody);
 
     const fujiSnow = new THREE.Mesh(
-      new THREE.ConeGeometry(4.85, 4.1, 32),
+      new THREE.ConeGeometry(5.0, 4.2, 32),
       new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 })
     );
-    fujiSnow.position.set(0, 8.35, 0);
+    fujiSnow.position.set(0, 8.7, 0);
     fujiGroup.add(fujiSnow);
-
-    fujiGroup.position.set(6.5, -2.2, -28);
+    fujiGroup.position.set(4.5, -1.7, -27);
     this.scene.add(fujiGroup);
 
-    // Distant layered soft hills
-    const hillMat = new THREE.MeshStandardMaterial({ color: 0x6789a8, roughness: 0.9 });
-    [[-22, -31, 13, 6.8], [26, -30, 14, 7.6]].forEach(([x, z, r, h]) => {
-      const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 20), hillMat);
-      m.position.set(x, -2.2 + h / 2, z);
-      this.scene.add(m);
-    });
+    // 4. Grand Vermilion Torii Gate + Arched Red Wooden Bridge (Taiko-bashi)
+    const vermilionMat = new THREE.MeshStandardMaterial({ color: 0xde3f31, roughness: 0.38 });
+    const darkRoofMat = new THREE.MeshStandardMaterial({ color: 0x262e3f, roughness: 0.5 });
+    const woodDeckMat = new THREE.MeshStandardMaterial({ color: 0x9c6844, roughness: 0.55 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xeab43c, roughness: 0.3, metalness: 0.55 });
 
-    // 5. Vibrant Vermilion Torii Gate framing the far edge
     const torii = new THREE.Group();
-    const vermilionMat = new THREE.MeshStandardMaterial({ color: 0xe04233, roughness: 0.4 });
-    const darkRoofMat = new THREE.MeshStandardMaterial({ color: 0x262d3d, roughness: 0.5 });
-
-    [-3.6, 3.6].forEach((x) => {
-      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 7.2, 14), vermilionMat);
-      pillar.position.set(x, 1.4, 0);
+    [-3.5, 3.5].forEach((x) => {
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 7.0, 14), vermilionMat);
+      pillar.position.set(x, 1.8, 0);
       pillar.castShadow = true;
       torii.add(pillar);
+      // Black stone pedestal base (Nemaki)
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.52, 0.7, 12), darkRoofMat);
+      base.position.set(x, -1.4, 0);
+      torii.add(base);
     });
-
-    const kasagi = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.55, 0.8), vermilionMat);
-    kasagi.position.set(0, 5.1, 0);
+    const kasagi = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.55, 0.8), vermilionMat);
+    kasagi.position.set(0, 5.4, 0);
     torii.add(kasagi);
-
-    const kasagiCap = new THREE.Mesh(new THREE.BoxGeometry(11.3, 0.28, 0.92), darkRoofMat);
-    kasagiCap.position.set(0, 5.45, 0);
+    const kasagiCap = new THREE.Mesh(new THREE.BoxGeometry(11.1, 0.28, 0.92), darkRoofMat);
+    kasagiCap.position.set(0, 5.75, 0);
     torii.add(kasagiCap);
-
-    const nuki = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.42, 0.55), vermilionMat);
-    nuki.position.set(0, 3.7, 0);
+    const nuki = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.42, 0.55), vermilionMat);
+    nuki.position.set(0, 4.0, 0);
     torii.add(nuki);
-
     const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.0, 0.58), darkRoofMat);
-    plaque.position.set(0, 4.4, 0);
+    plaque.position.set(0, 4.7, 0);
     torii.add(plaque);
-
-    torii.position.set(0, -1.5, -16.2);
+    torii.position.set(0, -0.3, -15.6);
     this.scene.add(torii);
 
-    // 6. Stylized Sakura Blossom Trees flanking the Torii gate
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3e32, roughness: 0.85 });
-    const blossomMat1 = new THREE.MeshStandardMaterial({ color: 0xffb7cc, roughness: 0.65 });
-    const blossomMat2 = new THREE.MeshStandardMaterial({ color: 0xffd1df, roughness: 0.65 });
+    // Curved Red Japanese Bridge leading from the Board toward the Torii Gate!
+    const bridge = new THREE.Group();
+    for (let i = 0; i < 9; i++) {
+      const u = i / 8;
+      const z = -9.2 - u * 5.8;
+      const archY = -1.25 + Math.sin(u * Math.PI) * 1.15;
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.18, 0.68), woodDeckMat);
+      plank.position.set(0, archY, z);
+      plank.rotation.x = Math.cos(u * Math.PI) * 0.22;
+      plank.receiveShadow = true;
+      bridge.add(plank);
 
-    [[-11.5, -13.5], [11.5, -13.5]].forEach(([tx, tz]) => {
+      [-1.5, 1.5].forEach((rx) => {
+        if (i % 2 === 0) {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.95, 8), vermilionMat);
+          post.position.set(rx, archY + 0.48, z);
+          bridge.add(post);
+          const cap = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), goldMat);
+          cap.position.set(rx, archY + 0.98, z);
+          bridge.add(cap);
+        }
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.78), vermilionMat);
+        rail.position.set(rx, archY + 0.82, z);
+        bridge.add(rail);
+      });
+    }
+    this.scene.add(bridge);
+
+    // 5. 5-Story Kyoto Pagoda (Goju-no-to) on Left Zen Island!
+    const pagoda = new THREE.Group();
+    const mossMat = new THREE.MeshStandardMaterial({ color: 0x568d54, roughness: 0.85 });
+    const whiteWallMat = new THREE.MeshStandardMaterial({ color: 0xfaf6ec, roughness: 0.6 });
+    const islandL = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 5.2, 0.7, 16), mossMat);
+    islandL.position.y = -1.35;
+    pagoda.add(islandL);
+
+    for (let tier = 0; tier < 5; tier++) {
+      const scale = 1 - tier * 0.13;
+      const y = -0.5 + tier * 1.48;
+      const core = new THREE.Mesh(new THREE.BoxGeometry(2.4 * scale, 1.1, 2.4 * scale), whiteWallMat);
+      core.position.y = y;
+      core.castShadow = true;
+      pagoda.add(core);
+
+      // Red framing pillars
+      [-1, 1].forEach((sx) => {
+        [-1, 1].forEach((sz) => {
+          const col = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.15, 0.18), vermilionMat);
+          col.position.set(sx * 1.18 * scale, y, sz * 1.18 * scale);
+          pagoda.add(col);
+        });
+      });
+
+      // Wide sweeping dark temple eaves
+      const roof = new THREE.Mesh(
+        new THREE.ConeGeometry(2.6 * scale, 0.75, 4),
+        darkRoofMat
+      );
+      roof.position.y = y + 0.85;
+      roof.rotation.y = Math.PI / 4;
+      roof.castShadow = true;
+      pagoda.add(roof);
+    }
+    // Golden Sorin Spire on top of Pagoda
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, 2.2, 10), goldMat);
+    spire.position.y = 7.7;
+    pagoda.add(spire);
+    pagoda.position.set(-14.2, 0, -11.5);
+    this.scene.add(pagoda);
+
+    // 6. Traditional Kyoto Tea Pavilion (Azumaya) with Glowing Shoji Screens on Right Island!
+    const pavilion = new THREE.Group();
+    const islandR = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 5.0, 0.7, 16), mossMat);
+    islandR.position.y = -1.35;
+    pavilion.add(islandR);
+
+    const shojiGlow = new THREE.MeshStandardMaterial({
+      color: 0xfff0cc,
+      emissive: 0xf4a842,
+      emissiveIntensity: 0.45,
+      roughness: 0.4,
+    });
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.35, 3.6), woodDeckMat);
+    deck.position.y = -0.82;
+    pavilion.add(deck);
+
+    const room = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.1, 2.7), shojiGlow);
+    room.position.y = 0.4;
+    pavilion.add(room);
+
+    // Dark timber Shoji lattice frame around room
+    [-1.6, 0, 1.6].forEach((x) => {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.2, 2.8), darkRoofMat);
+      p.position.set(x, 0.4, 0);
+      pavilion.add(p);
+    });
+    const pavRoof = new THREE.Mesh(new THREE.ConeGeometry(3.5, 1.5, 4), darkRoofMat);
+    pavRoof.position.y = 2.15;
+    pavRoof.rotation.y = Math.PI / 4;
+    pavRoof.castShadow = true;
+    pavilion.add(pavRoof);
+    pavilion.position.set(14.2, 0, -11.5);
+    this.scene.add(pavilion);
+
+    // 7. Lush Sakura Blossom Trees framing all 4 back/side vistas!
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3e32, roughness: 0.85 });
+    const blossomMat1 = new THREE.MeshStandardMaterial({ color: 0xffb3c8, roughness: 0.6 });
+    const blossomMat2 = new THREE.MeshStandardMaterial({ color: 0xffd2e0, roughness: 0.6 });
+
+    [
+      [-9.8, -13.2, 1.15],
+      [9.8, -13.2, 1.15],
+      [-14.5, -2.5, 0.95],
+      [14.5, -2.5, 0.95],
+    ].forEach(([tx, tz, sc]) => {
       const tree = new THREE.Group();
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 4.2, 10), trunkMat);
-      trunk.position.y = 1.2;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.44, 4.3, 10), trunkMat);
+      trunk.position.y = 0.9;
       tree.add(trunk);
       [
-        [0, 3.8, 0, 2.2, blossomMat1],
-        [-1.3, 3.3, 0.4, 1.5, blossomMat2],
-        [1.3, 3.4, -0.3, 1.6, blossomMat2],
-        [0.2, 4.8, 0.2, 1.4, blossomMat1],
+        [0, 3.6, 0, 2.2, blossomMat1],
+        [-1.35, 3.1, 0.4, 1.55, blossomMat2],
+        [1.35, 3.2, -0.3, 1.6, blossomMat2],
+        [0.2, 4.6, 0.2, 1.45, blossomMat1],
+        [-0.4, 3.0, -1.1, 1.35, blossomMat1],
       ].forEach(([cx, cy, cz, r, m]) => {
         const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), m);
         puff.position.set(cx, cy, cz);
         tree.add(puff);
       });
-      tree.position.set(tx, -1.4, tz);
+      tree.scale.setScalar(sc);
+      tree.position.set(tx, -1.0, tz);
       this.scene.add(tree);
     });
 
-    // 7. Four Corner Chochin Lantern Posts around the board
-    const postMat = new THREE.MeshStandardMaterial({ color: 0x3b2c26, roughness: 0.55 });
-    const lanternPaper = new THREE.MeshStandardMaterial({
-      color: 0xffe4b3,
-      emissive: 0xf49d37,
+    // 8. Swaying Japanese Bamboo Groves (Takebayashi) on the sides!
+    const bambooMat = new THREE.MeshStandardMaterial({ color: 0x4b9450, roughness: 0.45 });
+    const bambooLeafMat = new THREE.MeshStandardMaterial({ color: 0x67b863, roughness: 0.55 });
+    const groveCenters = [
+      [-13.5, 6.2],
+      [13.5, 6.2],
+      [-12.8, -6.8],
+      [12.8, -6.8],
+    ];
+    groveCenters.forEach(([gx, gz]) => {
+      for (let b = 0; b < 5; b++) {
+        const stalk = new THREE.Group();
+        const h = 4.6 + Math.random() * 2.8;
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, h, 8), bambooMat);
+        pole.position.y = h / 2;
+        stalk.add(pole);
+        const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.2, 5), bambooLeafMat);
+        tuft.position.y = h + 0.3;
+        stalk.add(tuft);
+        stalk.position.set(
+          gx + (Math.random() - 0.5) * 2.2,
+          -1.6,
+          gz + (Math.random() - 0.5) * 2.2
+        );
+        stalk.userData = { phase: Math.random() * Math.PI * 2 };
+        this.scene.add(stalk);
+        this.bambooStalks.push(stalk);
+      }
+    });
+
+    // 9. Traditional Stone Lanterns (Toro) + Hanging Chochin Lanterns around the board
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x9ca4ad, roughness: 0.85 });
+    const lanternRedPaper = new THREE.MeshStandardMaterial({
+      color: 0xff6e5a,
+      emissive: 0xe04832,
+      emissiveIntensity: 0.75,
+      roughness: 0.35,
+    });
+    const lanternCreamPaper = new THREE.MeshStandardMaterial({
+      color: 0xffe8ba,
+      emissive: 0xf4a23a,
       emissiveIntensity: 0.85,
       roughness: 0.35,
     });
+
     const cornerDist = BOARD_HALF + 2.2;
     [
-      [-cornerDist, -cornerDist],
-      [cornerDist, -cornerDist],
-      [-cornerDist, cornerDist],
-      [cornerDist, cornerDist],
-    ].forEach(([lx, lz], idx) => {
+      [-cornerDist, -cornerDist, true],
+      [cornerDist, -cornerDist, false],
+      [-cornerDist, cornerDist, false],
+      [cornerDist, cornerDist, true],
+    ].forEach(([lx, lz, isRed], idx) => {
       const group = new THREE.Group();
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 3.7, 10), postMat);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 3.8, 10), darkRoofMat);
       post.position.y = 0.55;
       group.add(post);
 
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.1, 0.1), postMat);
-      arm.position.set(lx > 0 ? -0.32 : 0.32, 2.38, 0);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.1, 0.1), darkRoofMat);
+      arm.position.set(lx > 0 ? -0.34 : 0.34, 2.42, 0);
       group.add(arm);
 
-      const lantern = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.42, 8, 14), lanternPaper);
-      lantern.position.set(lx > 0 ? -0.6 : 0.6, 1.84, 0);
+      const lantern = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.32, 0.46, 8, 14),
+        isRed ? lanternRedPaper : lanternCreamPaper
+      );
+      lantern.position.set(lx > 0 ? -0.62 : 0.62, 1.85, 0);
       group.add(lantern);
 
-      const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.1, 12), postMat);
-      capTop.position.set(lx > 0 ? -0.6 : 0.6, 2.3, 0);
+      const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.1, 12), darkRoofMat);
+      capTop.position.set(lx > 0 ? -0.62 : 0.62, 2.34, 0);
       group.add(capTop);
 
-      const capBot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.09, 12), postMat);
-      capBot.position.set(lx > 0 ? -0.6 : 0.6, 1.38, 0);
+      const capBot = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.09, 12), darkRoofMat);
+      capBot.position.set(lx > 0 ? -0.62 : 0.62, 1.36, 0);
       group.add(capBot);
 
+      // Stone Toro lantern beside the wooden post
+      const toroBase = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 0.9, 6), stoneMat);
+      toroBase.position.set(lx > 0 ? 0.6 : -0.6, -1.15, 0);
+      group.add(toroBase);
+      const toroBox = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 0.36), lanternCreamPaper);
+      toroBox.position.set(lx > 0 ? 0.6 : -0.6, -0.55, 0);
+      group.add(toroBox);
+      const toroCap = new THREE.Mesh(new THREE.ConeGeometry(0.44, 0.32, 6), stoneMat);
+      toroCap.position.set(lx > 0 ? 0.6 : -0.6, -0.22, 0);
+      group.add(toroCap);
+
       if (idx === 0 || idx === 3) {
-        const pt = new THREE.PointLight(0xffbc66, 2.4, 14, 1.5);
-        pt.position.set(lx > 0 ? -0.6 : 0.6, 1.84, 0);
+        const pt = new THREE.PointLight(0xffb85e, 2.6, 15, 1.5);
+        pt.position.set(lx > 0 ? -0.62 : 0.62, 1.85, 0);
         group.add(pt);
         this.lanternLights.push(pt);
       }
 
-      group.position.set(lx, -0.5, lz);
+      group.position.set(lx, -0.45, lz);
       this.scene.add(group);
     });
 
-    // 8. Floating 3D Sakura Petals drifting gently across the bright spring breeze
-    const petalGeo = new THREE.CircleGeometry(0.16, 5);
+    // 10. Animated Swimming Koi Fish + Floating Lotus Pads in the Zen Pond!
+    const koiColors = [0xf25c2a, 0xff9838, 0xffffff, 0xf2c14e, 0xe84838];
+    for (let k = 0; k < 10; k++) {
+      const koi = new THREE.Group();
+      const kColor = koiColors[k % koiColors.length];
+      const kMat = new THREE.MeshStandardMaterial({ color: kColor, roughness: 0.3 });
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.45, 6, 10), kMat);
+      body.rotation.x = Math.PI / 2;
+      koi.add(body);
+
+      const tailPivot = new THREE.Group();
+      tailPivot.position.z = -0.34;
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.32, 4), kMat);
+      tail.rotation.x = Math.PI / 2;
+      tail.scale.set(0.35, 1, 1);
+      tailPivot.add(tail);
+      koi.add(tailPivot);
+
+      const radius = 11.2 + (k % 4) * 1.45;
+      const angle = (k / 10) * Math.PI * 2;
+      koi.position.set(Math.cos(angle) * radius, -1.52, Math.sin(angle) * radius);
+      koi.userData = {
+        radius,
+        angle,
+        speed: (0.14 + (k % 3) * 0.05) * (k % 2 === 0 ? 1 : -1),
+        tailPivot,
+        phase: Math.random() * Math.PI * 2,
+      };
+      this.scene.add(koi);
+      this.koiFish.push(koi);
+    }
+
+    // Floating Water Lilies & Pink Lotus Blossoms
+    const padMat = new THREE.MeshStandardMaterial({ color: 0x3f8f54, roughness: 0.6 });
+    const lotusMat = new THREE.MeshStandardMaterial({ color: 0xffa6c1, roughness: 0.45 });
+    [
+      [-11.2, 2.2], [-10.6, 3.1], [11.4, 2.6], [10.8, -5.2],
+      [-5.2, 11.5], [5.8, 11.4], [-6.4, -11.6], [6.2, -11.4],
+    ].forEach(([px, pz], idx) => {
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.05, 14), padMat);
+      pad.position.set(px, -1.61, pz);
+      this.scene.add(pad);
+      if (idx % 2 === 0) {
+        const flower = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), lotusMat);
+        flower.position.set(px, -1.46, pz);
+        this.scene.add(flower);
+      }
+    });
+
+    // 11. Drifting 3D Sakura Petals across the Sanctuary
+    const petalGeo = new THREE.CircleGeometry(0.17, 5);
     petalGeo.scale(1.3, 0.72, 1);
     const petalMat = new THREE.MeshBasicMaterial({
       color: 0xffaec4,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.88,
       side: THREE.DoubleSide,
     });
 
-    for (let i = 0; i < 110; i++) {
+    for (let i = 0; i < 140; i++) {
       const p = new THREE.Mesh(petalGeo, petalMat);
       p.position.set(
-        (Math.random() - 0.5) * 34,
+        (Math.random() - 0.5) * 36,
         1 + Math.random() * 14,
-        (Math.random() - 0.5) * 32
+        (Math.random() - 0.5) * 34
       );
       p.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
       p.userData = {
-        vx: 0.3 + Math.random() * 0.35,
-        vy: -(0.22 + Math.random() * 0.26),
-        vz: (Math.random() - 0.5) * 0.2,
-        rotSpeed: 0.6 + Math.random() * 1.1,
+        vx: 0.32 + Math.random() * 0.36,
+        vy: -(0.22 + Math.random() * 0.25),
+        vz: (Math.random() - 0.5) * 0.22,
+        rotSpeed: 0.65 + Math.random() * 1.15,
         swayOffset: Math.random() * Math.PI * 2,
       };
       this.scene.add(p);
@@ -349,25 +551,23 @@ export class SceneManager {
   }
 
   _buildWorldBoard() {
-    // Warm Hinoki Wood Tabletop Platform (brighter & richer than dark black!)
+    // Warm Hinoki Cedar Board Platform floating cleanly above the Zen Koi Pond
     const baseFrame = new THREE.Mesh(
       new THREE.BoxGeometry(BOARD_SPAN + 1.4, 0.74, BOARD_SPAN + 1.4),
-      new THREE.MeshStandardMaterial({ color: 0x7a5136, roughness: 0.45, metalness: 0.08 })
+      new THREE.MeshStandardMaterial({ color: 0x7d5336, roughness: 0.45, metalness: 0.08 })
     );
     baseFrame.position.y = -0.39;
     baseFrame.receiveShadow = true;
     baseFrame.castShadow = true;
     this.scene.add(baseFrame);
 
-    // Warm gold brass trim rim
     const trim = new THREE.Mesh(
-      new THREE.BoxGeometry(BOARD_SPAN + 1.46, 0.1, BOARD_SPAN + 1.46),
-      new THREE.MeshStandardMaterial({ color: 0xd9a74a, roughness: 0.3, metalness: 0.55 })
+      new THREE.BoxGeometry(BOARD_SPAN + 1.48, 0.1, BOARD_SPAN + 1.48),
+      new THREE.MeshStandardMaterial({ color: 0xdda849, roughness: 0.3, metalness: 0.55 })
     );
     trim.position.y = -0.04;
     this.scene.add(trim);
 
-    // Center Board Inlay
     const centerSpan = (GRID_N - 2) * TILE_SIZE - 0.06;
     const centerTex = createCenterBoardTexture();
     const centerMesh = new THREE.Mesh(
@@ -385,7 +585,6 @@ export class SceneManager {
     centerMesh.receiveShadow = true;
     this.scene.add(centerMesh);
 
-    // Decorative physical 3D Card Stacks on KESEMPATAN & KARTU TAKDIR slots!
     const makeDeckStack = (cx, cz, topColor) => {
       const stack = new THREE.Mesh(
         new THREE.BoxGeometry(2.3, 0.24, 1.35),
@@ -406,7 +605,6 @@ export class SceneManager {
     makeDeckStack(-2.65, 2.78, 0xe89b2d);
     makeDeckStack(2.65, 2.78, 0xd94436);
 
-    // 28 Individual 3D Tiles
     const sideMat = new THREE.MeshStandardMaterial({ color: 0xe6dcc7, roughness: 0.5 });
     BOARD_TILES.forEach((tile) => {
       const { x, z, rotY } = tileIndexToWorld(tile.index);
@@ -554,7 +752,7 @@ export class SceneManager {
 
       if (!ownerId) continue;
 
-      const ownerColor = new THREE.Color(colorByPlayer.get(ownerId) || '#E04F3E');
+      const ownerColor = new THREE.Color(colorByPlayer.get(ownerId) || '#D94436');
 
       const bar = new THREE.Mesh(
         new THREE.BoxGeometry(TILE_SIZE - 0.18, 0.08, 0.15),
@@ -701,11 +899,6 @@ export class SceneManager {
     });
   }
 
-  /**
-   * Living species-specific travel along tiles:
-   * - Rabbit & Frog leap high in springy arcs
-   * - Cat, Dog, Chicken, Panda trot/strut/waddle briskly across with lower natural stride bounce!
-   */
   async animatePawnMove(playerId, pathIndices, players, { onStep } = {}) {
     const pawn = this.pawns.get(playerId);
     if (!pawn || !pathIndices.length) return;
@@ -755,11 +948,10 @@ export class SceneManager {
 
         if (isLeaper) {
           pawn.position.y = 0.06 + Math.sin(t * Math.PI) * arcHeight;
-          fig.rotation.x = -Math.cos(t * Math.PI) * 0.28; // pitch nose up at launch, down at landing
+          fig.rotation.x = -Math.cos(t * Math.PI) * 0.28;
         } else {
-          // Double-step natural gait bounce
           pawn.position.y = 0.06 + Math.abs(Math.sin(t * Math.PI * 2)) * arcHeight;
-          fig.rotation.x = 0.08; // lean slightly forward while running
+          fig.rotation.x = 0.08;
         }
 
         if (t < 1) {
@@ -797,7 +989,7 @@ export class SceneManager {
     this.cameraMode = order[nextIdx];
 
     if (this.cameraMode === 'isometric') {
-      this.cameraGoalPos = new THREE.Vector3(0, 17.2, 19.2);
+      this.cameraGoalPos = new THREE.Vector3(0, 19.2, 22.4);
       this.cameraGoalTarget.set(0, 0, 0);
     } else if (this.cameraMode === 'topdown') {
       this.cameraGoalPos = new THREE.Vector3(0, 26, 2.2);
@@ -857,23 +1049,42 @@ export class SceneManager {
       p.rotation.x += d.rotSpeed * dt;
       p.rotation.y += d.rotSpeed * 0.7 * dt;
 
-      if (p.position.y < -1.8 || p.position.x > 18) {
-        p.position.set(-16 + Math.random() * 24, 12 + Math.random() * 4, (Math.random() - 0.5) * 28);
+      if (p.position.y < -1.6 || p.position.x > 19) {
+        p.position.set(-17 + Math.random() * 26, 12 + Math.random() * 4, (Math.random() - 0.5) * 30);
       }
     }
 
-    // 2. Warm lantern shimmer
+    // 2. Swimming Koi Fish around the Zen Pond!
+    for (const koi of this.koiFish) {
+      const d = koi.userData;
+      d.angle += d.speed * dt;
+      const nx = Math.cos(d.angle) * d.radius;
+      const nz = Math.sin(d.angle) * d.radius;
+      const dx = nx - koi.position.x;
+      const dz = nz - koi.position.z;
+      koi.position.x = nx;
+      koi.position.z = nz;
+      koi.rotation.y = Math.atan2(dx, dz);
+      d.tailPivot.rotation.y = Math.sin(t * 8.0 + d.phase) * 0.45;
+    }
+
+    // 3. Gentle Bamboo Sway in Spring Breeze
+    for (const stalk of this.bambooStalks) {
+      stalk.rotation.z = Math.sin(t * 1.4 + stalk.userData.phase) * 0.04;
+    }
+
+    // 4. Warm Lantern Flicker
     this.lanternLights.forEach((l, i) => {
-      l.intensity = 2.3 + Math.sin(t * 2.5 + i * 2.1) * 0.25;
+      l.intensity = 2.5 + Math.sin(t * 2.5 + i * 2.1) * 0.25;
     });
 
-    // 3. Living Articulated Animals Animation (Idle + Locomotion)
+    // 5. Living Articulated Animals
     for (const pawn of this.pawns.values()) {
       if (!pawn.visible) continue;
       animateLivingAnimal(pawn, dt, t);
     }
 
-    // 4. Landing Ripples
+    // 6. Landing Ripples
     for (let i = this.ripples.length - 1; i >= 0; i--) {
       const r = this.ripples[i];
       r.age += dt;
@@ -890,7 +1101,7 @@ export class SceneManager {
       }
     }
 
-    // 5. Pop-in Houses/Hotels
+    // 7. Pop-in Houses/Hotels
     for (let i = this.popAnimations.length - 1; i >= 0; i--) {
       const a = this.popAnimations[i];
       a.elapsed += dt;
@@ -903,7 +1114,7 @@ export class SceneManager {
       }
     }
 
-    // 6. Smooth Camera
+    // 8. Smooth Camera
     if (this.cameraGoalPos) {
       this.camera.position.lerp(this.cameraGoalPos, 0.06);
       if (this.camera.position.distanceTo(this.cameraGoalPos) < 0.08) {

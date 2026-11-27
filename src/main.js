@@ -333,7 +333,7 @@ function initLobbyUI() {
       data-animal="${a.id}" role="radio" aria-checked="${a.id === app.profile.animal}">
       ${getAnimalSvg(a.id)}
       <span class="animal-name">${a.name}</span>
-      <span class="animal-jp">${a.jp}</span>
+      <span class="animal-jp">${a.jp} · "${a.soundLabel}"</span>
     </button>
   `
   ).join('');
@@ -341,6 +341,7 @@ function initLobbyUI() {
   dom.animalSelector.querySelectorAll('.animal-option').forEach((btn) => {
     btn.addEventListener('click', () => {
       app.profile.animal = btn.dataset.animal;
+      sound.playAnimalVoice(app.profile.animal, false);
       dom.animalSelector.querySelectorAll('.animal-option').forEach((b) => {
         const sel = b === btn;
         b.classList.toggle('selected', sel);
@@ -689,6 +690,9 @@ async function playEvent(event, snapshot) {
       app.isAnimating = true;
       renderHUD();
 
+      const mover = snapshot.players.find((p) => p.id === event.playerId);
+      const moverAnimal = mover?.animal || 'neko';
+
       dom.diceReadout.hidden = false;
       dom.dieVal1.textContent = event.d1;
       dom.dieVal2.textContent = event.d2;
@@ -703,12 +707,13 @@ async function playEvent(event, snapshot) {
         sound.playJail();
         showToast('3x Dadu Kembar — Masuk Penjara!', 'negative');
         await scene.animatePawnMove(event.playerId, event.path, snapshot.players, {
-          onStep: () => sound.playHop(0),
+          onStep: (_, s) => sound.playAnimalStep(moverAnimal, s),
         });
       } else if (event.path && event.path.length > 0) {
+        sound.playAnimalVoice(moverAnimal, false);
         await scene.animatePawnMove(event.playerId, event.path, snapshot.players, {
           onStep: (tileIdx, stepNum) => {
-            sound.playHop(stepNum);
+            sound.playAnimalStep(moverAnimal, stepNum);
             if (tileIdx === 0 && event.passedStart) {
               sound.playCashIn();
               showToast('Lewat START +$200!', 'positive');
@@ -731,10 +736,14 @@ async function playEvent(event, snapshot) {
       dom.modalCard.hidden = true;
       renderHUD();
 
+      const mover = snapshot.players.find((p) => p.id === event.playerId);
+      const moverAnimal = mover?.animal || 'neko';
+
       if (event.path && event.path.length > 0) {
+        sound.playAnimalVoice(moverAnimal, true);
         await scene.animatePawnMove(event.playerId, event.path, snapshot.players, {
           onStep: (tileIdx, stepNum) => {
-            sound.playHop(stepNum);
+            sound.playAnimalStep(moverAnimal, stepNum);
             if (tileIdx === 0 && event.passedStart) {
               sound.playCashIn();
               showToast('Lewat START +$200!', 'positive');
@@ -763,7 +772,9 @@ async function playEvent(event, snapshot) {
 
     case 'PROPERTY_BOUGHT': {
       dom.modalBuy.hidden = true;
+      const buyer = snapshot.players.find((p) => p.id === event.playerId);
       sound.playBuy();
+      if (buyer) setTimeout(() => sound.playAnimalVoice(buyer.animal, true), 180);
       scene.syncProperties(snapshot.properties, snapshot.players);
       const tile = BOARD_TILES[event.tileIndex];
       showToast(`Membeli ${tile?.name} (-$${event.price})`, 'positive');
@@ -871,6 +882,7 @@ async function playEvent(event, snapshot) {
       dom.modalCard.hidden = true;
       scene.setActivePlayer(event.activePlayerId);
       const nextP = snapshot.players.find((p) => p.id === event.activePlayerId);
+      if (nextP) sound.playAnimalVoice(nextP.animal, Boolean(event.extraTurn));
       if (event.extraTurn) {
         showToast(`${nextP?.name} lempar lagi (Dadu Kembar)!`, 'amber');
       }
@@ -1115,15 +1127,17 @@ function openBuyModal(tileIndex) {
   const bannerColor = groupInfo ? groupInfo.color : tile.accent || '#2B5E99';
 
   dom.buyDeedBanner.style.background = bannerColor;
-  dom.buyDeedGroup.textContent = groupInfo ? groupInfo.name : 'BANDARA INTERNASIONAL';
+  dom.buyDeedGroup.textContent = groupInfo
+    ? `${groupInfo.name} · Ibu Kota ${tile.capital || ''}`
+    : 'BANDARA INTERNASIONAL';
   dom.buyDeedCode.textContent = tile.code;
-  dom.buyModalTitle.textContent = tile.name;
+  dom.buyModalTitle.textContent = tile.capital ? `${tile.name} (${tile.capital})` : tile.name;
   dom.buyPrice.textContent = `$${tile.price}`;
   dom.buyPlayerCash.textContent = `$${active.cash.toLocaleString('en-US')}`;
 
   if (tile.type === 'country') {
-    dom.buyDeedArt.src = getCountryArtDataUrl(tile.code);
-    dom.buyDeedArt.alt = `Ilustrasi landmark ${tile.name}`;
+    dom.buyDeedArt.src = getCountryArtDataUrl(tile.code, tile.capital);
+    dom.buyDeedArt.alt = `Ilustrasi Ibu Kota ${tile.capital || tile.name}`;
     dom.buyDeedArtWrap.hidden = false;
 
     dom.buyRentTable.innerHTML = `
@@ -1277,7 +1291,7 @@ function showTileInspector(tileIndex) {
 
   const artHtml =
     tile.type === 'country'
-      ? `<img class="inspector-art" src="${getCountryArtDataUrl(tile.code)}" alt="Ilustrasi ${escapeHtml(tile.name)}" />`
+      ? `<img class="inspector-art" src="${getCountryArtDataUrl(tile.code, tile.capital)}" alt="Ilustrasi Ibu Kota ${escapeHtml(tile.capital || tile.name)}" />`
       : '';
 
   let rowsHtml = '';
@@ -1310,7 +1324,7 @@ function showTileInspector(tileIndex) {
     <div class="inspector-band" style="background:${bandColor}"></div>
     ${artHtml}
     <h4 class="inspector-name">${escapeHtml(tile.name)}</h4>
-    <p class="inspector-sub">${group ? group.name : tile.code}</p>
+    <p class="inspector-sub">${group ? `${group.name}${tile.capital ? ` · Ibu Kota: ${tile.capital}` : ''}` : tile.code}</p>
     <div class="inspector-rows">${rowsHtml}</div>
   `;
   dom.tileInspector.hidden = false;
