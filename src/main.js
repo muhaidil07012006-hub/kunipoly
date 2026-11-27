@@ -1,5 +1,7 @@
 // ==========================================================================
-// KuniPoly — Main Application Controller (Lobby, 3D Scene, HUD, Modals, Net)
+// KuniPoly — Main Application Controller
+// Features: Bright Washi HUD, Living 3D Animals, Landmark Art Modals,
+// On-Screen Kartu Kesempatan Deck & YouTube/Spotify Music Queue Jukebox
 // ==========================================================================
 
 import {
@@ -20,7 +22,7 @@ import { MusicJukebox } from './audio/jukebox.js';
 
 // ==================== APP STATE ====================
 const app = {
-  mode: 'online', // 'online' | 'solo' | 'local'
+  mode: 'online',
   inGame: false,
   profile: {
     name: 'Pemain 1',
@@ -33,19 +35,37 @@ const app = {
     { name: 'Pemain 2', animal: 'shiba', color: PLAYER_COLORS[1].hex },
     { name: 'Pemain 3', animal: 'tori', color: PLAYER_COLORS[2].hex },
   ],
-  state: null, // Latest Monopoly state snapshot
+  state: null,
+  lastDrawnCard: null,
   isAnimating: false,
   animQueue: Promise.resolve(),
   botTimer: null,
   soundOn: true,
 };
 
-// ==================== DOM REFS ====================
 const $ = (id) => document.getElementById(id);
 
 const dom = {
   canvasContainer: $('canvas-container'),
   floatingFx: $('floating-fx'),
+
+  // Music Jukebox Drawer
+  musicDrawer: $('music-drawer'),
+  btnLobbyMusic: $('btn-lobby-music'),
+  btnHudMusic: $('btn-hud-music'),
+  hudMusicBadge: $('hud-music-badge'),
+  btnCloseMusic: $('btn-close-music'),
+  musicAddForm: $('music-add-form'),
+  musicUrlInput: $('music-url-input'),
+  musicError: $('music-error'),
+  presetChips: document.querySelectorAll('.preset-chip'),
+  jukeboxPlayerBox: $('jukebox-player-box'),
+  jukeboxEmbedMount: $('jukebox-embed-mount'),
+  btnMusicPrev: $('btn-music-prev'),
+  btnMusicPlayPause: $('btn-music-playpause'),
+  btnMusicNext: $('btn-music-next'),
+  musicQueueCount: $('music-queue-count'),
+  jukeboxQueueList: $('jukebox-queue-list'),
 
   // Lobby
   lobbyScreen: $('lobby-screen'),
@@ -86,26 +106,6 @@ const dom = {
   hudRoomCode: $('hud-room-code'),
   btnHudCopy: $('btn-hud-copy'),
   hudPotAmount: $('hud-pot-amount'),
-  btnToggleMusic: $('btn-toggle-music'),
-  musicQueueBadge: $('music-queue-badge'),
-  musicDrawer: $('music-drawer'),
-  btnCloseMusic: $('btn-close-music'),
-  musicAddForm: $('music-add-form'),
-  musicUrlInput: $('music-url-input'),
-  musicError: $('music-error'),
-  musicPlayerMount: $('music-player-mount'),
-  btnMusicPrev: $('btn-music-prev'),
-  btnMusicPlayPause: $('btn-music-playpause'),
-  btnMusicNext: $('btn-music-next'),
-  musicQueueList: $('music-queue-list'),
-  chanceHudWidget: $('chance-hud-widget'),
-  chanceHudEyebrow: $('chance-hud-eyebrow'),
-  chanceHudTitle: $('chance-hud-title'),
-  chanceHudDesc: $('chance-hud-desc'),
-  btnOpenDeckList: $('btn-open-deck-list'),
-  modalDeckList: $('modal-deck-list'),
-  btnCloseDeckList: $('btn-close-deck-list'),
-  deckListGrid: $('deck-list-grid'),
   btnCamMode: $('btn-cam-mode'),
   camModeLabel: $('cam-mode-label'),
   btnToggleSound: $('btn-toggle-sound'),
@@ -114,6 +114,10 @@ const dom = {
   btnRules: $('btn-rules'),
   btnExitGame: $('btn-exit-game'),
   hudPlayersList: $('hud-players-list'),
+  chanceHudCard: $('chance-hud-card'),
+  chanceHudBadge: $('chance-hud-badge'),
+  chanceHudTitle: $('chance-hud-title'),
+  chanceHudDesc: $('chance-hud-desc'),
   hudLogPanel: $('hud-log-panel'),
   btnToggleLog: $('btn-toggle-log'),
   gameLogFeed: $('game-log-feed'),
@@ -141,8 +145,8 @@ const dom = {
   buyDeedBanner: $('buy-deed-banner'),
   buyDeedGroup: $('buy-deed-group'),
   buyDeedCode: $('buy-deed-code'),
-  buyArtWrap: $('buy-art-wrap'),
-  buyLandmarkArt: $('buy-landmark-art'),
+  buyDeedArtWrap: $('buy-deed-art-wrap'),
+  buyDeedArt: $('buy-deed-art'),
   buyModalTitle: $('buy-modal-title'),
   buyPrice: $('buy-price'),
   buyRentTable: $('buy-rent-table'),
@@ -158,6 +162,10 @@ const dom = {
   chanceCardTitle: $('chance-card-title'),
   chanceCardDesc: $('chance-card-desc'),
   btnCloseCard: $('btn-close-card'),
+
+  modalChanceDeck: $('modal-chance-deck'),
+  btnCloseChanceDeck: $('btn-close-chance-deck'),
+  chanceDeckGrid: $('chance-deck-grid'),
 
   modalProps: $('modal-props'),
   btnCloseProps: $('btn-close-props'),
@@ -179,8 +187,8 @@ const scene = new SceneManager(dom.canvasContainer, {
 });
 
 const jukebox = new MusicJukebox({
-  playerMountEl: dom.musicPlayerMount,
-  onUpdate: (musicState) => renderMusicQueue(musicState),
+  playerMountEl: dom.jukeboxEmbedMount,
+  onUpdate: (jbState) => renderJukeboxUI(jbState),
 });
 
 const engine = new MonopolyEngine({
@@ -219,10 +227,106 @@ const mp = new MultiplayerManager({
   },
 });
 
+// ==================== MUSIC JUKEBOX UI ====================
+
+function initJukeboxUI() {
+  const toggleDrawer = () => {
+    dom.musicDrawer.classList.toggle('collapsed');
+  };
+  dom.btnLobbyMusic.addEventListener('click', toggleDrawer);
+  dom.btnHudMusic.addEventListener('click', toggleDrawer);
+  dom.btnCloseMusic.addEventListener('click', () => dom.musicDrawer.classList.add('collapsed'));
+
+  dom.musicAddForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    dom.musicError.hidden = true;
+    const raw = dom.musicUrlInput.value.trim();
+    if (!raw) return;
+    try {
+      await jukebox.addUrl(raw);
+      dom.musicUrlInput.value = '';
+      showToast('Lagu ditambahkan ke antrian!', 'positive');
+    } catch (err) {
+      dom.musicError.textContent = err.message;
+      dom.musicError.hidden = false;
+    }
+  });
+
+  dom.presetChips.forEach((chip) => {
+    chip.addEventListener('click', async () => {
+      dom.musicError.hidden = true;
+      try {
+        await jukebox.addUrl(chip.dataset.url, chip.dataset.title);
+        showToast(`Ditambahkan: ${chip.dataset.title}`, 'amber');
+      } catch (err) {
+        dom.musicError.textContent = err.message;
+        dom.musicError.hidden = false;
+      }
+    });
+  });
+
+  dom.btnMusicPrev.addEventListener('click', () => jukebox.prev());
+  dom.btnMusicPlayPause.addEventListener('click', () => jukebox.togglePlayPause());
+  dom.btnMusicNext.addEventListener('click', () => jukebox.next());
+}
+
+function renderJukeboxUI(jbState) {
+  const { queue, currentIndex, currentTrack, isPlaying } = jbState;
+  dom.musicQueueCount.textContent = `${queue.length} lagu`;
+  dom.jukeboxPlayerBox.hidden = queue.length === 0;
+
+  if (queue.length > 0) {
+    dom.hudMusicBadge.hidden = false;
+    dom.hudMusicBadge.textContent = String(queue.length);
+  } else {
+    dom.hudMusicBadge.hidden = true;
+  }
+
+  dom.btnMusicPrev.disabled = queue.length < 2;
+  dom.btnMusicNext.disabled = queue.length < 2;
+  const isYt = currentTrack?.source === 'youtube';
+  dom.btnMusicPlayPause.disabled = !isYt;
+  dom.btnMusicPlayPause.textContent = isYt
+    ? isPlaying
+      ? 'Pause'
+      : 'Play'
+    : currentTrack?.source === 'spotify'
+      ? 'Kontrol di Spotify'
+      : 'Play / Pause';
+
+  if (queue.length === 0) {
+    dom.jukeboxQueueList.innerHTML =
+      '<li class="queue-empty">Belum ada lagu. Tempel link YouTube atau Spotify di atas untuk membuat antrian!</li>';
+    return;
+  }
+
+  dom.jukeboxQueueList.innerHTML = queue
+    .map(
+      (track, idx) => `
+      <li class="queue-item ${idx === currentIndex ? 'playing' : ''}">
+        <button type="button" class="queue-item-btn" data-play-idx="${idx}">
+          <span class="src-badge ${track.source === 'youtube' ? 'yt' : 'sp'}">
+            ${track.source === 'youtube' ? 'YT' : 'SP'}
+          </span>
+          <span class="queue-item-title">${escapeHtml(track.title)}</span>
+        </button>
+        <button type="button" class="queue-del-btn" data-del-idx="${idx}" aria-label="Hapus dari antrian">&times;</button>
+      </li>
+    `
+    )
+    .join('');
+
+  dom.jukeboxQueueList.querySelectorAll('[data-play-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => jukebox.playIndex(Number(btn.dataset.playIdx)));
+  });
+  dom.jukeboxQueueList.querySelectorAll('[data-del-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => jukebox.removeAt(Number(btn.dataset.delIdx)));
+  });
+}
+
 // ==================== LOBBY RENDERING & SETUP ====================
 
 function initLobbyUI() {
-  // Animal selector buttons
   dom.animalSelector.innerHTML = ANIMALS.map(
     (a) => `
     <button type="button" class="animal-option ${a.id === app.profile.animal ? 'selected' : ''}"
@@ -247,7 +351,6 @@ function initLobbyUI() {
     });
   });
 
-  // Color selector swatches
   dom.colorSelector.innerHTML = PLAYER_COLORS.map(
     (c) => `
     <button type="button" class="color-swatch ${c.hex === app.profile.color ? 'selected' : ''}"
@@ -275,7 +378,6 @@ function initLobbyUI() {
     if (mp.isActive()) mp.updateHostProfile(app.profile);
   });
 
-  // Mode Tabs
   dom.modeTabs.forEach((tab) => {
     tab.addEventListener('click', () => {
       const m = tab.dataset.mode;
@@ -291,7 +393,6 @@ function initLobbyUI() {
     });
   });
 
-  // Solo bot count
   dom.botCountSelector.querySelectorAll('.seg-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       app.soloBotCount = Number(btn.dataset.bots);
@@ -301,7 +402,6 @@ function initLobbyUI() {
     });
   });
 
-  // Local Pass & Play player count
   dom.localCountSelector.querySelectorAll('.seg-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       app.localPlayerCount = Number(btn.dataset.count);
@@ -313,7 +413,6 @@ function initLobbyUI() {
   });
   renderLocalExtraInputs();
 
-  // Online Room Buttons
   dom.btnCreateRoom.addEventListener('click', async () => {
     hideOnlineError();
     dom.btnCreateRoom.disabled = true;
@@ -349,10 +448,7 @@ function initLobbyUI() {
 
   dom.btnCopyInvite.addEventListener('click', () => copyInviteLink(mp.roomCode));
   dom.btnHudCopy.addEventListener('click', () => copyInviteLink(mp.roomCode));
-
-  dom.btnAddBotOnline.addEventListener('click', () => {
-    mp.addBotToOnlineLobby();
-  });
+  dom.btnAddBotOnline.addEventListener('click', () => mp.addBotToOnlineLobby());
 
   dom.btnLeaveRoom.addEventListener('click', () => {
     mp.destroy();
@@ -368,7 +464,6 @@ function initLobbyUI() {
     enterGameView(initial);
   });
 
-  // Start Solo vs Bot
   dom.btnStartSolo.addEventListener('click', () => {
     const usedAnimals = new Set([app.profile.animal]);
     const usedColors = new Set([app.profile.color]);
@@ -401,7 +496,6 @@ function initLobbyUI() {
     enterGameView(initial);
   });
 
-  // Start Local Pass & Play
   dom.btnStartLocal.addEventListener('click', () => {
     const players = [
       {
@@ -426,14 +520,12 @@ function initLobbyUI() {
     enterGameView(initial);
   });
 
-  // Check ?room= invite query param on load
   const params = new URLSearchParams(window.location.search);
   const invitedRoom = params.get('room');
   if (invitedRoom) {
     dom.roomCodeInput.value = invitedRoom.toUpperCase();
   }
 
-  // Show live 3D showcase pawns behind the lobby
   syncLobbyPreviewPawn();
 }
 
@@ -444,7 +536,6 @@ function syncLobbyPreviewPawn() {
     { id: 'preview2', animal: 'shiba', color: PLAYER_COLORS[1].hex, position: 9, bankrupt: false },
     { id: 'preview3', animal: 'tori', color: PLAYER_COLORS[2].hex, position: 14, bankrupt: false },
   ];
-  // Recreate preview1 if animal/color changed
   if (scene.pawns.has('preview1')) {
     scene.scene.remove(scene.pawns.get('preview1'));
     scene.pawns.delete('preview1');
@@ -539,6 +630,7 @@ function copyInviteLink(roomCode) {
 function enterGameView(initialState) {
   app.inGame = true;
   app.state = initialState;
+  app.lastDrawnCard = null;
   dom.lobbyScreen.hidden = true;
   dom.gameHud.hidden = false;
   dom.modalVictory.hidden = true;
@@ -550,11 +642,11 @@ function enterGameView(initialState) {
     dom.hudRoomChip.hidden = true;
   }
 
-  // Clear preview pawns and sync real players
   scene.syncPlayers(initialState.players);
   scene.syncProperties(initialState.properties, initialState.players);
   scene.setActivePlayer(initialState.players[initialState.turnIndex]?.id);
 
+  updateOnScreenChanceCard(null);
   renderHUD();
   scheduleBotIfNeeded();
 }
@@ -568,6 +660,7 @@ function exitToLobby() {
   dom.gameHud.hidden = true;
   dom.modalBuy.hidden = true;
   dom.modalCard.hidden = true;
+  dom.modalChanceDeck.hidden = true;
   dom.modalProps.hidden = true;
   dom.modalVictory.hidden = true;
   dom.tileInspector.hidden = true;
@@ -579,9 +672,6 @@ function exitToLobby() {
   syncLobbyPreviewPawn();
 }
 
-/**
- * Serializes visual animations & HUD updates so every event plays smoothly in order.
- */
 function enqueueEventPlayback(event, snapshot) {
   app.animQueue = app.animQueue.then(() => playEvent(event, snapshot)).catch((err) => {
     console.error('Playback error:', err);
@@ -630,7 +720,6 @@ async function playEvent(event, snapshot) {
       app.isAnimating = false;
       renderHUD();
 
-      // Authoritative side resolves landing after animation finishes
       if (isAuthoritative() && engine.state.phase === 'ANIMATING') {
         engine.resolveLanding();
       }
@@ -753,8 +842,9 @@ async function playEvent(event, snapshot) {
     }
 
     case 'CARD_DRAWN': {
+      app.lastDrawnCard = event.card;
+      updateOnScreenChanceCard(event.card, active?.name);
       renderHUD();
-      updateChanceHudWidget(event.card, active);
       openChanceCardModal(event.card, active);
       scheduleBotIfNeeded(1350);
       return;
@@ -830,7 +920,6 @@ function getViewerPlayer() {
   if (app.mode === 'solo') {
     return app.state.players[0];
   }
-  // Local pass & play: active player
   return app.state.players[app.state.turnIndex];
 }
 
@@ -904,6 +993,26 @@ function scheduleBotIfNeeded(delayMs = 760) {
 
 // ==================== HUD RENDERING ====================
 
+function updateOnScreenChanceCard(card, drawnByName = '') {
+  if (!card) {
+    dom.chanceHudCard.classList.remove('takdir');
+    dom.chanceHudCard.querySelector('.chance-hud-eyebrow').textContent = 'KARTU KESEMPATAN';
+    dom.chanceHudBadge.textContent = '命';
+    dom.chanceHudTitle.textContent = '16 Kartu Kesempatan';
+    dom.chanceHudDesc.textContent = 'Mendarat di petak ? atau ! untuk membuka perintah. Klik untuk lihat semua kartu.';
+    return;
+  }
+
+  const isTakdir = card.deck === 'takdir';
+  dom.chanceHudCard.classList.toggle('takdir', isTakdir);
+  dom.chanceHudCard.querySelector('.chance-hud-eyebrow').textContent = isTakdir
+    ? `KARTU TAKDIR · ${drawnByName || 'TERBARU'}`
+    : `KARTU KESEMPATAN · ${drawnByName || 'TERBARU'}`;
+  dom.chanceHudBadge.textContent = card.badge || '命';
+  dom.chanceHudTitle.textContent = card.title;
+  dom.chanceHudDesc.textContent = card.desc;
+}
+
 function renderHUD() {
   if (!app.state) return;
   const st = app.state;
@@ -911,7 +1020,6 @@ function renderHUD() {
 
   dom.hudPotAmount.textContent = `$${st.freeParkingPot}`;
 
-  // Players list
   dom.hudPlayersList.innerHTML = st.players
     .map((p) => {
       const isTurn = active && p.id === active.id && st.phase !== 'GAME_OVER';
@@ -919,7 +1027,7 @@ function renderHUD() {
       return `
         <div class="player-card ${isTurn ? 'active-turn' : ''} ${p.bankrupt ? 'bankrupt' : ''}">
           <div class="player-card-top">
-            <div class="player-avatar-badge" style="background:${p.color}28; border-color:${p.color}">
+            <div class="player-avatar-badge" style="background:${p.color}22; border-color:${p.color}">
               ${getAnimalSvg(p.animal)}
             </div>
             <div class="player-meta">
@@ -948,19 +1056,13 @@ function renderHUD() {
     })
     .join('');
 
-  // Activity Log
   dom.gameLogFeed.innerHTML = st.logs
-    .map(
-      (entry) => `
-      <div class="log-entry event-${entry.kind}">${escapeHtml(entry.text)}</div>
-    `
-    )
+    .map((entry) => `<div class="log-entry event-${entry.kind}">${escapeHtml(entry.text)}</div>`)
     .join('');
   dom.gameLogFeed.scrollTop = dom.gameLogFeed.scrollHeight;
 
-  // Bottom Action Dock
   const myTurn = canControlActivePlayer();
-  dom.turnDot.style.background = active?.color || '#E9A83B';
+  dom.turnDot.style.background = active?.color || '#D94436';
 
   if (st.phase === 'GAME_OVER') {
     const win = st.players.find((p) => p.id === st.winnerId);
@@ -983,7 +1085,6 @@ function renderHUD() {
     dom.turnStatusText.textContent = `Menunggu ${active?.name}...`;
   }
 
-  // Dock button states
   const showRoll = myTurn && st.phase === 'WAIT_ROLL';
   const showEnd = myTurn && st.phase === 'POST_ACTION';
 
@@ -1017,27 +1118,23 @@ function openBuyModal(tileIndex) {
   dom.buyDeedGroup.textContent = groupInfo ? groupInfo.name : 'BANDARA INTERNASIONAL';
   dom.buyDeedCode.textContent = tile.code;
   dom.buyModalTitle.textContent = tile.name;
-
-  if (tile.type === 'country') {
-    dom.buyLandmarkArt.src = getCountryArtDataUrl(tile.code);
-    dom.buyLandmarkArt.alt = `Ilustrasi landmark ${tile.name}`;
-    dom.buyArtWrap.hidden = false;
-  } else {
-    dom.buyArtWrap.hidden = true;
-  }
-
   dom.buyPrice.textContent = `$${tile.price}`;
   dom.buyPlayerCash.textContent = `$${active.cash.toLocaleString('en-US')}`;
 
   if (tile.type === 'country') {
+    dom.buyDeedArt.src = getCountryArtDataUrl(tile.code);
+    dom.buyDeedArt.alt = `Ilustrasi landmark ${tile.name}`;
+    dom.buyDeedArtWrap.hidden = false;
+
     dom.buyRentTable.innerHTML = `
       <div class="rent-row"><span>Sewa Dasar</span><strong class="num">$${tile.rents[0]}</strong></div>
       <div class="rent-row"><span>Sewa 1 Grup Lengkap</span><strong class="num">$${tile.rents[0] * 2}</strong></div>
-      <div class="rent-row"><span>1 Rumah / 2 Rumah / 3 Rumah</span><strong class="num">$${tile.rents[1]} / $${tile.rents[2]} / $${tile.rents[3]}</strong></div>
+      <div class="rent-row"><span>1 / 2 / 3 Rumah</span><strong class="num">$${tile.rents[1]} / $${tile.rents[2]} / $${tile.rents[3]}</strong></div>
       <div class="rent-row"><span>Hotel</span><strong class="num">$${tile.rents[4]}</strong></div>
       <div class="rent-row"><span>Biaya Bangun per Level</span><strong class="num">$${tile.houseCost}</strong></div>
     `;
   } else {
+    dom.buyDeedArtWrap.hidden = true;
     dom.buyRentTable.innerHTML = `
       <div class="rent-row"><span>Sewa (1 Bandara)</span><strong class="num">$${tile.rents[0]}</strong></div>
       <div class="rent-row"><span>Sewa (2 Bandara)</span><strong class="num">$${tile.rents[1]}</strong></div>
@@ -1070,6 +1167,24 @@ function openChanceCardModal(card, activePlayer) {
     sound.playCardFlip();
     dom.chanceFlipCard.classList.add('flipped');
   }, 240);
+}
+
+function openChanceDeckModal() {
+  dom.chanceDeckGrid.innerHTML = COMMAND_CARDS.map(
+    (c) => `
+    <div class="prop-manage-card">
+      <div class="prop-card-head">
+        <div class="prop-title-wrap">
+          <span class="chance-hud-stamp">${c.badge}</span>
+          <span>${escapeHtml(c.title)}</span>
+        </div>
+        <span class="prop-level-tag">${c.deck === 'takdir' ? 'Takdir' : 'Kesempatan'}</span>
+      </div>
+      <div style="font-size:0.8rem;color:var(--text-muted);line-height:1.45">${escapeHtml(c.desc)}</div>
+    </div>
+  `
+  ).join('');
+  dom.modalChanceDeck.hidden = false;
 }
 
 function renderPropsModal() {
@@ -1128,7 +1243,7 @@ function renderPropsModal() {
           </div>
           <div class="prop-rent-info">
             <span>Sewa saat ini</span>
-            <strong class="num" style="color:var(--surface-washi)">$${currentRent}</strong>
+            <strong class="num" style="color:var(--text-ink)">$${currentRent}</strong>
           </div>
           ${
             tile.type === 'country'
@@ -1160,6 +1275,11 @@ function showTileInspector(tileIndex) {
   const group = tile.group ? COLOR_GROUPS[tile.group] : null;
   const bandColor = group ? group.color : tile.accent || '#3B82C4';
 
+  const artHtml =
+    tile.type === 'country'
+      ? `<img class="inspector-art" src="${getCountryArtDataUrl(tile.code)}" alt="Ilustrasi ${escapeHtml(tile.name)}" />`
+      : '';
+
   let rowsHtml = '';
   if (tile.type === 'country') {
     const levelLabel = !prop
@@ -1185,11 +1305,6 @@ function showTileInspector(tileIndex) {
   } else {
     rowsHtml = `<div class="inspector-row"><span>Efek</span><strong>${escapeHtml(tile.sub || tile.name)}</strong></div>`;
   }
-
-  const artHtml =
-    tile.type === 'country'
-      ? `<img class="inspector-art-img" src="${getCountryArtDataUrl(tile.code)}" alt="Landmark ${escapeHtml(tile.name)}" />`
-      : '';
 
   dom.inspectorContent.innerHTML = `
     <div class="inspector-band" style="background:${bandColor}"></div>
@@ -1267,139 +1382,9 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-// ==================== CHANCE HUD & MUSIC JUKEBOX ====================
-
-function updateChanceHudWidget(card, activePlayer) {
-  if (!card) return;
-  const deckLabel = card.deck === 'takdir' ? 'KARTU TAKDIR' : 'KARTU KESEMPATAN';
-  dom.chanceHudEyebrow.textContent = `${deckLabel} · ${activePlayer?.name || ''}`;
-  dom.chanceHudTitle.textContent = card.title;
-  dom.chanceHudDesc.textContent = card.desc;
-  dom.chanceHudWidget.classList.remove('pulse');
-  void dom.chanceHudWidget.offsetWidth;
-  dom.chanceHudWidget.classList.add('pulse');
-  setTimeout(() => dom.chanceHudWidget.classList.remove('pulse'), 2400);
-}
-
-function renderDeckListModal() {
-  dom.deckListGrid.innerHTML = COMMAND_CARDS.map((c) => {
-    const isTakdir = c.deck === 'takdir';
-    return `
-      <div class="prop-manage-card">
-        <div class="prop-card-head">
-          <div class="prop-title-wrap">
-            <span class="prop-color-dot" style="background:${isTakdir ? '#E04738' : '#EBAA36'}"></span>
-            <span>${escapeHtml(c.title)}</span>
-          </div>
-          <span class="prop-level-tag">${isTakdir ? 'Takdir' : 'Kesempatan'}</span>
-        </div>
-        <p style="margin:0;font-size:0.78rem;color:var(--text-muted);line-height:1.45">${escapeHtml(c.desc)}</p>
-      </div>
-    `;
-  }).join('');
-}
-
-function renderMusicQueue(musicState) {
-  const { queue, currentIndex, currentTrack, isPlaying } = musicState;
-
-  if (queue.length > 0) {
-    dom.musicQueueBadge.hidden = false;
-    dom.musicQueueBadge.textContent = String(queue.length);
-  } else {
-    dom.musicQueueBadge.hidden = true;
-    dom.musicPlayerMount.innerHTML =
-      '<div class="music-empty-player">Tempel link YouTube atau Spotify di atas untuk memutar musik bebas selama main.</div>';
-  }
-
-  dom.btnMusicPrev.disabled = queue.length < 2;
-  dom.btnMusicNext.disabled = queue.length < 2;
-  const isYt = currentTrack?.source === 'youtube';
-  dom.btnMusicPlayPause.disabled = !isYt;
-  dom.btnMusicPlayPause.textContent = isYt
-    ? isPlaying
-      ? 'Pause'
-      : 'Play'
-    : currentTrack?.source === 'spotify'
-      ? 'Kontrol di Spotify'
-      : 'Play / Pause';
-
-  dom.musicQueueList.innerHTML = queue
-    .map(
-      (item, idx) => `
-      <li class="music-queue-item ${idx === currentIndex ? 'playing' : ''}">
-        <span class="music-source-tag ${item.source}">${item.source === 'youtube' ? 'YT' : 'SP'}</span>
-        <button type="button" class="music-track-btn" data-play-idx="${idx}" title="${escapeHtml(item.title)}">
-          ${idx === currentIndex ? '▶ ' : ''}${escapeHtml(item.title)}
-        </button>
-        <button type="button" class="music-remove-btn" data-remove-idx="${idx}" aria-label="Hapus dari antrian">&times;</button>
-      </li>
-    `
-    )
-    .join('');
-
-  dom.musicQueueList.querySelectorAll('[data-play-idx]').forEach((btn) => {
-    btn.addEventListener('click', () => jukebox.playIndex(Number(btn.dataset.playIdx)));
-  });
-  dom.musicQueueList.querySelectorAll('[data-remove-idx]').forEach((btn) => {
-    btn.addEventListener('click', () => jukebox.removeAt(Number(btn.dataset.removeIdx)));
-  });
-}
-
 // ==================== BIND HUD BUTTONS ====================
 
 function bindHudEvents() {
-  // Music Jukebox Controls
-  dom.btnToggleMusic.addEventListener('click', () => {
-    const opening = dom.musicDrawer.hidden;
-    dom.musicDrawer.hidden = !opening;
-    dom.btnToggleMusic.setAttribute('aria-expanded', String(opening));
-  });
-  dom.btnCloseMusic.addEventListener('click', () => {
-    dom.musicDrawer.hidden = true;
-    dom.btnToggleMusic.setAttribute('aria-expanded', 'false');
-  });
-  dom.musicAddForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    dom.musicError.hidden = true;
-    const url = dom.musicUrlInput.value.trim();
-    if (!url) return;
-    try {
-      await jukebox.addUrl(url);
-      dom.musicUrlInput.value = '';
-      showToast('Lagu ditambahkan ke antrian musik!', 'positive');
-    } catch (err) {
-      dom.musicError.textContent = err.message;
-      dom.musicError.hidden = false;
-    }
-  });
-  document.querySelectorAll('.preset-chip').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      dom.musicError.hidden = true;
-      try {
-        await jukebox.addUrl(btn.dataset.url, btn.dataset.title);
-        showToast(`Ditambahkan: ${btn.dataset.title}`, 'amber');
-      } catch (err) {
-        dom.musicError.textContent = err.message;
-        dom.musicError.hidden = false;
-      }
-    });
-  });
-  dom.btnMusicPrev.addEventListener('click', () => jukebox.prev());
-  dom.btnMusicNext.addEventListener('click', () => jukebox.next());
-  dom.btnMusicPlayPause.addEventListener('click', () => jukebox.togglePlayPause());
-
-  // Chance Deck Reference Modal
-  dom.btnOpenDeckList.addEventListener('click', () => {
-    renderDeckListModal();
-    dom.modalDeckList.hidden = false;
-  });
-  dom.btnCloseDeckList.addEventListener('click', () => {
-    dom.modalDeckList.hidden = true;
-  });
-  dom.modalDeckList.addEventListener('click', (e) => {
-    if (e.target === dom.modalDeckList) dom.modalDeckList.hidden = true;
-  });
-
   dom.btnRollDice.addEventListener('click', () => dispatchAction('ROLL'));
   dom.btnJailBail.addEventListener('click', () => dispatchAction('PAY_BAIL'));
   dom.btnJailCard.addEventListener('click', () => dispatchAction('USE_JAIL_CARD'));
@@ -1408,6 +1393,12 @@ function bindHudEvents() {
   dom.btnConfirmBuy.addEventListener('click', () => dispatchAction('BUY'));
   dom.btnSkipBuy.addEventListener('click', () => dispatchAction('SKIP_BUY'));
   dom.btnCloseCard.addEventListener('click', () => dispatchAction('EXEC_CARD'));
+
+  dom.chanceHudCard.addEventListener('click', () => openChanceDeckModal());
+  dom.btnCloseChanceDeck.addEventListener('click', () => { dom.modalChanceDeck.hidden = true; });
+  dom.modalChanceDeck.addEventListener('click', (e) => {
+    if (e.target === dom.modalChanceDeck) dom.modalChanceDeck.hidden = true;
+  });
 
   dom.btnManageProps.addEventListener('click', () => {
     renderPropsModal();
@@ -1462,5 +1453,6 @@ function bindHudEvents() {
 }
 
 // ==================== BOOTSTRAP ====================
+initJukeboxUI();
 initLobbyUI();
 bindHudEvents();

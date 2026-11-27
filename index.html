@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>KuniPoly — Monopoli Dunia 3D Multiplayer</title>
-  <meta name="description" content="Game Monopoli Dunia 3D Multiplayer untuk 2-3 pemain dengan bidak hewan 3D dan nuansa Jepang modern." />
+  <meta name="description" content="Game Monopoli Dunia 3D Multiplayer untuk 2-3 pemain dengan bidak hewan 3D hidup, landmark dunia, dan nuansa Jepang cerah modern." />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -26,26 +26,89 @@
   <!-- 3D Viewport Canvas -->
   <div id="canvas-container" aria-label="Papan Monopoli 3D"></div>
 
-  <!-- Floating 3D-aligned notifications (cash delta, announcements) -->
+  <!-- Floating 3D-aligned notifications -->
   <div id="floating-fx" aria-live="polite"></div>
+
+  <!-- ==================== PERSISTENT MUSIC JUKEBOX DRAWER (YouTube / Spotify) ==================== -->
+  <aside id="music-drawer" class="music-drawer collapsed" aria-label="Antrian Musik YouTube dan Spotify">
+    <div class="music-header">
+      <div class="music-header-title">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
+        </svg>
+        <span>Antrian Musik</span>
+        <span class="music-source-pill">YouTube · Spotify</span>
+      </div>
+      <button id="btn-close-music" class="chip-action" title="Sembunyikan (musik tetap jalan)" aria-label="Sembunyikan panel musik">
+        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <form id="music-add-form" class="music-add-form">
+      <input
+        type="url"
+        id="music-url-input"
+        class="text-input music-input"
+        placeholder="Tempel link YouTube atau Spotify..."
+        autocomplete="off"
+      />
+      <button type="submit" class="btn btn-primary btn-sm">Tambah</button>
+    </form>
+    <p id="music-error" class="music-error" hidden></p>
+
+    <div class="music-presets">
+      <span class="preset-label">Cepat:</span>
+      <button type="button" class="preset-chip" data-url="https://www.youtube.com/watch?v=jfKfPfyJRdk" data-title="Lofi Girl — Chill Beats">Lofi Chill (YT)</button>
+      <button type="button" class="preset-chip" data-url="https://www.youtube.com/watch?v=4xDzrJKXOOY" data-title="Synthwave / Kyoto Night Beats">Synthwave (YT)</button>
+      <button type="button" class="preset-chip" data-url="https://open.spotify.com/playlist/37i9dQZF1DWWQRwui0ExPn" data-title="Spotify Lo-Fi Beats">Lo-Fi (Spotify)</button>
+    </div>
+
+    <!-- Active Embedded Player (never unmounted while playing) -->
+    <div id="jukebox-player-box" class="jukebox-player-box" hidden>
+      <div id="jukebox-embed-mount" class="jukebox-embed-mount"></div>
+      <div class="jukebox-controls">
+        <button type="button" id="btn-music-prev" class="btn btn-ghost btn-sm" title="Sebelumnya">Prev</button>
+        <button type="button" id="btn-music-playpause" class="btn btn-secondary btn-sm">Play / Pause</button>
+        <button type="button" id="btn-music-next" class="btn btn-ghost btn-sm" title="Berikutnya">Next</button>
+      </div>
+    </div>
+
+    <div class="music-queue-section">
+      <div class="queue-heading">
+        <span>Daftar Antrian</span>
+        <span id="music-queue-count" class="num">0 lagu</span>
+      </div>
+      <ul id="jukebox-queue-list" class="music-queue-list">
+        <li class="queue-empty">Belum ada lagu. Tempel link YouTube atau Spotify di atas untuk membuat antrian!</li>
+      </ul>
+    </div>
+  </aside>
 
   <!-- ==================== LOBBY SCREEN ==================== -->
   <main id="lobby-screen" class="lobby-overlay" role="main">
     <div class="lobby-backdrop-pattern" aria-hidden="true"></div>
     <div class="lobby-shell">
-      <!-- Brand Header -->
       <header class="lobby-brand">
-        <div class="hanko-seal" aria-hidden="true">
-          <span>国</span>
+        <div class="brand-left">
+          <div class="hanko-seal" aria-hidden="true">
+            <span>国</span>
+          </div>
+          <div class="brand-copy">
+            <div class="brand-eyebrow">WORLD LANDMARK BOARD · 3D MULTIPLAYER</div>
+            <h1 class="brand-title">KuniPoly</h1>
+            <p class="brand-subtitle">Beli negara berilustrasi landmark dunia, adu strategi 2–3 pemain dengan hewan 3D hidup.</p>
+          </div>
         </div>
-        <div class="brand-copy">
-          <div class="brand-eyebrow">WORLD BOARD · 3D MULTIPLAYER</div>
-          <h1 class="brand-title">KuniPoly</h1>
-          <p class="brand-subtitle">Beli negara, bangun kota, dan adu strategi 2–3 pemain dengan bidak hewan 3D.</p>
-        </div>
+        <button type="button" id="btn-lobby-music" class="btn btn-secondary btn-sm lobby-music-btn">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
+          </svg>
+          <span>Musik</span>
+        </button>
       </header>
 
-      <!-- Mode Switcher Tabs -->
       <nav class="mode-tabs" role="tablist" aria-label="Mode permainan">
         <button class="mode-tab active" role="tab" aria-selected="true" data-mode="online" id="tab-online">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -67,12 +130,10 @@
         </button>
       </nav>
 
-      <!-- Lobby Main Grid -->
       <div class="lobby-grid">
-        <!-- Left: Player Profile & Animal Selector -->
         <section class="washi-card profile-panel" aria-labelledby="profile-heading">
           <div class="card-section-header">
-            <h2 id="profile-heading">Profil &amp; Bidak 3D</h2>
+            <h2 id="profile-heading">Profil &amp; Hewan 3D</h2>
             <span class="jp-tag" aria-hidden="true">駒選択</span>
           </div>
 
@@ -90,30 +151,23 @@
           </div>
 
           <div class="field-group">
-            <span class="field-label">Pilih Hewan 3D</span>
-            <div class="animal-grid" id="animal-selector" role="radiogroup" aria-label="Pilih bidak hewan 3D">
-              <!-- Populated by JS -->
-            </div>
+            <span class="field-label">Pilih Hewan 3D Hidup</span>
+            <div class="animal-grid" id="animal-selector" role="radiogroup" aria-label="Pilih bidak hewan 3D"></div>
           </div>
 
           <div class="field-group" id="color-selector-group">
-            <span class="field-label">Warna Medali Bidak</span>
-            <div class="color-row" id="color-selector" role="radiogroup" aria-label="Pilih warna pemain">
-              <!-- Populated by JS -->
-            </div>
+            <span class="field-label">Warna Syal &amp; Penanda</span>
+            <div class="color-row" id="color-selector" role="radiogroup" aria-label="Pilih warna pemain"></div>
           </div>
         </section>
 
-        <!-- Right: Mode-specific Setup / Room -->
         <section class="washi-card room-panel" aria-labelledby="room-heading">
-          <!-- ONLINE MODE -->
           <div id="panel-online" class="mode-panel">
             <div class="card-section-header">
               <h2 id="room-heading">Room Multiplayer (2–3 Pemain)</h2>
               <span class="jp-tag" aria-hidden="true">対戦部屋</span>
             </div>
 
-            <!-- Before creating/joining -->
             <div id="online-entry">
               <p class="panel-desc">
                 Buat room untuk mendapatkan <strong>Kode Room &amp; Link Undangan</strong>, atau masukkan kode temanmu untuk langsung bergabung.
@@ -144,7 +198,6 @@
               <p id="online-error" class="inline-error" role="alert" hidden></p>
             </div>
 
-            <!-- Waiting Room (after Create or Join) -->
             <div id="online-waiting" hidden>
               <div class="room-code-banner">
                 <div>
@@ -163,9 +216,7 @@
                 Menunggu pemain lain bergabung (maks. 3 pemain)...
               </div>
 
-              <ul class="roster-list" id="waiting-roster">
-                <!-- Populated dynamically -->
-              </ul>
+              <ul class="roster-list" id="waiting-roster"></ul>
 
               <div class="waiting-actions">
                 <button id="btn-add-bot-online" class="btn btn-ghost btn-sm" hidden>
@@ -181,7 +232,6 @@
             </div>
           </div>
 
-          <!-- SOLO VS BOT MODE -->
           <div id="panel-solo" class="mode-panel" hidden>
             <div class="card-section-header">
               <h2>Main Solo vs Bot AI</h2>
@@ -207,7 +257,6 @@
             </button>
           </div>
 
-          <!-- LOCAL PASS & PLAY MODE -->
           <div id="panel-local" class="mode-panel" hidden>
             <div class="card-section-header">
               <h2>Pass &amp; Play (1 Perangkat)</h2>
@@ -223,9 +272,7 @@
                 <button class="seg-btn" data-count="3">3 Pemain</button>
               </div>
             </div>
-            <div id="local-extra-players" class="local-extra-list">
-              <!-- Populated dynamically -->
-            </div>
+            <div id="local-extra-players" class="local-extra-list"></div>
             <button id="btn-start-local" class="btn btn-primary btn-lg btn-full">
               <span>Mulai Pass &amp; Play</span>
             </button>
@@ -237,7 +284,6 @@
 
   <!-- ==================== IN-GAME HUD ==================== -->
   <div id="game-hud" class="hud-root" hidden>
-    <!-- Top Bar -->
     <header class="hud-topbar">
       <div class="topbar-left">
         <div class="mini-hanko" aria-hidden="true">国</div>
@@ -257,20 +303,22 @@
       </div>
 
       <div class="topbar-right">
-        <button id="btn-toggle-music" class="icon-btn" title="Antrian Musik YouTube & Spotify" aria-label="Buka antrian musik" aria-expanded="false">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <button id="btn-hud-music" class="icon-btn music-toggle-btn" title="Antrian Musik YouTube / Spotify" aria-label="Buka Antrian Musik">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
             <path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
           </svg>
-          <span class="btn-label-desktop">Musik</span>
-          <span id="music-queue-badge" class="music-badge" hidden>0</span>
+          <span class="btn-label-desktop" id="hud-music-label">Musik</span>
+          <span id="hud-music-badge" class="music-dot-badge" hidden>0</span>
         </button>
+
         <button id="btn-cam-mode" class="icon-btn" title="Ganti sudut kamera" aria-label="Ganti sudut kamera">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>
           </svg>
           <span class="btn-label-desktop" id="cam-mode-label">Isometrik</span>
         </button>
-        <button id="btn-toggle-sound" class="icon-btn" title="Suara" aria-label="Matikan atau nyalakan suara" aria-pressed="true">
+
+        <button id="btn-toggle-sound" class="icon-btn" title="Efek Suara Game" aria-label="Matikan atau nyalakan efek suara" aria-pressed="true">
           <svg id="icon-sound-on" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
           </svg>
@@ -278,11 +326,13 @@
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>
           </svg>
         </button>
+
         <button id="btn-rules" class="icon-btn" title="Panduan Singkat" aria-label="Panduan permainan">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>
           </svg>
         </button>
+
         <button id="btn-exit-game" class="icon-btn danger-hover" title="Kembali ke Lobby" aria-label="Kembali ke Lobby">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
@@ -291,78 +341,20 @@
       </div>
     </header>
 
-    <!-- Left Rail: Player Cards + On-Screen Kartu Kesempatan Widget -->
-    <aside class="hud-left-rail">
-      <div class="hud-players" id="hud-players-list" aria-label="Daftar pemain">
-        <!-- Populated dynamically -->
-      </div>
+    <!-- Left Rail: Player Cards + Always-Visible Kartu Kesempatan Widget -->
+    <div class="hud-left-rail">
+      <aside class="hud-players" id="hud-players-list" aria-label="Daftar pemain"></aside>
 
-      <!-- Persistent On-Screen Kartu Kesempatan Display -->
-      <section class="chance-hud-card" id="chance-hud-widget" aria-label="Kartu Kesempatan">
+      <!-- Always-visible On-Screen Kartu Kesempatan Display -->
+      <button type="button" id="chance-hud-card" class="chance-hud-card" title="Klik untuk melihat seluruh isi Kartu Kesempatan & Takdir">
         <div class="chance-hud-top">
-          <span class="chance-hud-seal" aria-hidden="true">命</span>
-          <div class="chance-hud-meta">
-            <span class="chance-hud-eyebrow" id="chance-hud-eyebrow">KARTU KESEMPATAN</span>
-            <strong class="chance-hud-title" id="chance-hud-title">16 Kartu Siap Diacak</strong>
-          </div>
-          <button id="btn-open-deck-list" class="chip-action" title="Lihat semua kartu kesempatan" aria-label="Lihat daftar kartu kesempatan">
-            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
-            </svg>
-          </button>
+          <span class="chance-hud-eyebrow">KARTU KESEMPATAN</span>
+          <span class="chance-hud-stamp" id="chance-hud-badge">命</span>
         </div>
-        <p class="chance-hud-desc" id="chance-hud-desc">
-          Mendarat di petak <strong>Kesempatan (?)</strong> atau <strong>Takdir (!)</strong> untuk membalik kartu perintah!
-        </p>
-      </section>
-    </aside>
-
-    <!-- Collapsible Music Queue Drawer (YouTube & Spotify) -->
-    <aside id="music-drawer" class="music-drawer" aria-label="Antrian Musik YouTube dan Spotify" hidden>
-      <div class="music-header">
-        <div>
-          <strong class="music-title">Antrian Musik</strong>
-          <span class="music-sub">YouTube &amp; Spotify</span>
-        </div>
-        <button id="btn-close-music" class="chip-action" aria-label="Tutup panel musik">&times;</button>
-      </div>
-
-      <form id="music-add-form" class="music-add-form">
-        <input
-          type="url"
-          id="music-url-input"
-          class="music-input"
-          placeholder="Tempel link YouTube / Spotify..."
-          autocomplete="off"
-        />
-        <button type="submit" class="btn btn-primary btn-sm">+ Antri</button>
-      </form>
-      <p id="music-error" class="music-error" hidden></p>
-
-      <div class="music-presets">
-        <button type="button" class="preset-chip" data-url="https://www.youtube.com/watch?v=jfKfPfyJRdk" data-title="Lofi Girl — Beats to Relax">
-          + Lofi Chill
-        </button>
-        <button type="button" class="preset-chip" data-url="https://www.youtube.com/watch?v=5qap5aO4i9A" data-title="Kyoto Lo-Fi Study Radio">
-          + Kyoto Vibes
-        </button>
-      </div>
-
-      <!-- Active Embed Player Container (YouTube IFrame API / Spotify Embed) -->
-      <div id="music-player-mount" class="music-player-mount">
-        <div class="music-empty-player">Tempel link YouTube atau Spotify di atas untuk memutar musik bebas selama main.</div>
-      </div>
-
-      <div class="music-controls">
-        <button id="btn-music-prev" class="btn btn-ghost btn-sm" title="Lagu sebelumnya" disabled>Prev</button>
-        <button id="btn-music-playpause" class="btn btn-accent btn-sm" disabled>Play / Pause</button>
-        <button id="btn-music-next" class="btn btn-ghost btn-sm" title="Lagu berikutnya" disabled>Next</button>
-      </div>
-
-      <ul id="music-queue-list" class="music-queue-list">
-        <!-- Populated dynamically -->
-      </ul>
-    </aside>
+        <div class="chance-hud-title" id="chance-hud-title">16 Kartu Siap Diambil</div>
+        <div class="chance-hud-desc" id="chance-hud-desc">Mendarat di petak ? atau ! untuk membuka perintah. Klik untuk lihat daftar kartu.</div>
+      </button>
+    </div>
 
     <!-- Right Rail: Activity Log & Mini Chat -->
     <aside class="hud-log-panel" id="hud-log-panel" aria-label="Log permainan dan obrolan">
@@ -374,9 +366,7 @@
           </svg>
         </button>
       </div>
-      <div class="log-feed" id="game-log-feed" role="log" aria-live="polite">
-        <!-- Populated dynamically -->
-      </div>
+      <div class="log-feed" id="game-log-feed" role="log" aria-live="polite"></div>
       <form id="chat-form" class="chat-form">
         <input type="text" id="chat-input" class="chat-input" placeholder="Tulis pesan..." maxlength="80" autocomplete="off" />
         <button type="submit" class="chat-send" aria-label="Kirim pesan">
@@ -387,7 +377,7 @@
       </form>
     </aside>
 
-    <!-- Tile Inspector Popover (clicking any 3D tile) -->
+    <!-- Tile Inspector Popover -->
     <div id="tile-inspector" class="tile-inspector" hidden>
       <button id="btn-close-inspector" class="inspector-close" aria-label="Tutup info petak">&times;</button>
       <div id="inspector-content"></div>
@@ -438,15 +428,15 @@
 
   <!-- ==================== MODALS ==================== -->
 
-  <!-- Buy Country / Property Modal -->
+  <!-- Buy Country / Property Modal (with Landmark Illustration!) -->
   <div id="modal-buy" class="modal-scrim" role="dialog" aria-modal="true" aria-labelledby="buy-modal-title" hidden>
     <div class="modal-card buy-card">
       <div class="deed-banner" id="buy-deed-banner">
         <span class="deed-group-label" id="buy-deed-group">ASIA TIMUR</span>
         <span class="deed-flag" id="buy-deed-code">JP</span>
       </div>
-      <div class="deed-art-wrap" id="buy-art-wrap" hidden>
-        <img id="buy-landmark-art" class="deed-art-img" alt="Ilustrasi landmark negara" />
+      <div class="deed-art-wrap" id="buy-deed-art-wrap" hidden>
+        <img id="buy-deed-art" alt="Ilustrasi landmark negara" />
       </div>
       <div class="deed-body">
         <h3 id="buy-modal-title" class="deed-title">Jepang</h3>
@@ -454,9 +444,7 @@
           <span>Harga Beli</span>
           <strong id="buy-price" class="num">$320</strong>
         </div>
-        <div class="deed-rent-table" id="buy-rent-table">
-          <!-- Populated dynamically -->
-        </div>
+        <div class="deed-rent-table" id="buy-rent-table"></div>
         <div class="deed-balance-note">
           Saldo kamu: <strong id="buy-player-cash" class="num">$1,500</strong>
         </div>
@@ -489,6 +477,20 @@
     </div>
   </div>
 
+  <!-- Browse All Chance Cards Modal -->
+  <div id="modal-chance-deck" class="modal-scrim" role="dialog" aria-modal="true" aria-labelledby="chance-deck-title" hidden>
+    <div class="modal-card wide-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="chance-deck-title">Daftar Kartu Kesempatan &amp; Takdir (16 Kartu)</h3>
+          <p class="modal-sub">Semua kartu perintah yang bisa muncul saat mendarat di petak ? atau !.</p>
+        </div>
+        <button id="btn-close-chance-deck" class="icon-btn" aria-label="Tutup daftar kartu">&times;</button>
+      </div>
+      <div id="chance-deck-grid" class="props-grid"></div>
+    </div>
+  </div>
+
   <!-- Property Management Modal -->
   <div id="modal-props" class="modal-scrim" role="dialog" aria-modal="true" aria-labelledby="props-modal-title" hidden>
     <div class="modal-card wide-card">
@@ -499,9 +501,7 @@
         </div>
         <button id="btn-close-props" class="icon-btn" aria-label="Tutup jendela properti">&times;</button>
       </div>
-      <div id="props-list-container" class="props-grid">
-        <!-- Populated dynamically -->
-      </div>
+      <div id="props-list-container" class="props-grid"></div>
     </div>
   </div>
 
@@ -514,29 +514,12 @@
       </div>
       <div class="rules-content">
         <ul>
-          <li><strong>Beli Negara:</strong> Saat mendarat di negara atau bandara yang belum dimiliki, kamu bisa membelinya.</li>
+          <li><strong>Beli Negara:</strong> Mendarat di negara atau bandara kosong untuk membelinya dan koleksi landmark dunia.</li>
           <li><strong>Upgrade Rumah &amp; Hotel:</strong> Buka tombol <em>Properti</em> saat giliranmu untuk membangun 1–3 Rumah lalu Hotel. Menguasai 1 grup warna lengkap otomatis menggandakan sewa dasar!</li>
-          <li><strong>Angka Kembar:</strong> Lemparan 2 dadu kembar memberimu giliran lempar lagi (3x kembar berturut-turut langsung masuk Penjara).</li>
-          <li><strong>Kartu Perintah:</strong> Petak <em>Kesempatan</em> &amp; <em>Takdir</em> membuka kartu perintah acak (bonus uang, pindah posisi, denda, atau Kartu Bebas Penjara).</li>
-          <li><strong>Parkir Bebas:</strong> Semua uang Pajak masuk ke tabungan Parkir Bebas. Pemain yang mendarat di sana memborong seluruh tabungannya!</li>
+          <li><strong>Kartu Kesempatan:</strong> Lihat ringkasan <em>Kartu Kesempatan</em> langsung di sisi kiri layar, atau klik kartunya untuk melihat seluruh 16 kartu perintah.</li>
+          <li><strong>Antrian Musik Bebas:</strong> Klik tombol <em>Musik</em> di kanan atas untuk menempel link lagu dari <strong>YouTube</strong> atau <strong>Spotify</strong> ke antrian musik selama bermain!</li>
           <li><strong>Kontrol 3D:</strong> Seret papan untuk memutar sudut pandang, scroll/pinch untuk zoom, dan klik petak mana saja untuk melihat detail sewanya.</li>
         </ul>
-      </div>
-    </div>
-  </div>
-
-  <!-- Chance Deck Reference Modal -->
-  <div id="modal-deck-list" class="modal-scrim" role="dialog" aria-modal="true" aria-labelledby="deck-modal-title" hidden>
-    <div class="modal-card wide-card">
-      <div class="modal-header">
-        <div>
-          <h3 id="deck-modal-title">Daftar 16 Kartu Kesempatan &amp; Takdir</h3>
-          <p class="modal-sub">Kartu diacak otomatis saat pemain mendarat di petak Kesempatan (?) atau Takdir (!).</p>
-        </div>
-        <button id="btn-close-deck-list" class="icon-btn" aria-label="Tutup daftar kartu">&times;</button>
-      </div>
-      <div id="deck-list-grid" class="props-grid">
-        <!-- Populated dynamically -->
       </div>
     </div>
   </div>
