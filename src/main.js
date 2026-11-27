@@ -645,7 +645,9 @@ function enterGameView(initialState) {
 
   scene.syncPlayers(initialState.players);
   scene.syncProperties(initialState.properties, initialState.players);
-  scene.setActivePlayer(initialState.players[initialState.turnIndex]?.id);
+  scene.syncFreeParkingPot(initialState.freeParkingPot);
+  const firstP = initialState.players[initialState.turnIndex];
+  scene.setActivePlayer(firstP?.id, firstP?.color);
 
   updateOnScreenChanceCard(null);
   renderHUD();
@@ -716,6 +718,7 @@ async function playEvent(event, snapshot) {
             sound.playAnimalStep(moverAnimal, stepNum);
             if (tileIdx === 0 && event.passedStart) {
               sound.playCashIn();
+              scene.spawnCelebrationBurst(0, '#35B374');
               showToast('Lewat START +$200!', 'positive');
             }
           },
@@ -746,6 +749,7 @@ async function playEvent(event, snapshot) {
             sound.playAnimalStep(moverAnimal, stepNum);
             if (tileIdx === 0 && event.passedStart) {
               sound.playCashIn();
+              scene.spawnCelebrationBurst(0, '#35B374');
               showToast('Lewat START +$200!', 'positive');
             }
           },
@@ -776,6 +780,7 @@ async function playEvent(event, snapshot) {
       sound.playBuy();
       if (buyer) setTimeout(() => sound.playAnimalVoice(buyer.animal, true), 180);
       scene.syncProperties(snapshot.properties, snapshot.players);
+      scene.spawnCelebrationBurst(event.tileIndex, buyer?.color || '#FFC83D');
       const tile = BOARD_TILES[event.tileIndex];
       showToast(`Membeli ${tile?.name} (-$${event.price})`, 'positive');
       renderHUD();
@@ -792,7 +797,9 @@ async function playEvent(event, snapshot) {
 
     case 'PROPERTY_UPGRADED': {
       sound.playBuy();
+      const upgrader = snapshot.players.find((p) => p.id === event.playerId);
       scene.syncProperties(snapshot.properties, snapshot.players);
+      scene.spawnCelebrationBurst(event.tileIndex, upgrader?.color || '#FFC83D');
       const tile = BOARD_TILES[event.tileIndex];
       const lbl = event.level === 4 ? 'Hotel' : `Rumah #${event.level}`;
       showToast(`Bangun ${lbl} di ${tile?.name}!`, 'amber');
@@ -819,6 +826,7 @@ async function playEvent(event, snapshot) {
       showToast(`Pajak -$${event.amount} (masuk Parkir Bebas)`, 'negative');
       scene.syncPlayers(snapshot.players);
       scene.syncProperties(snapshot.properties, snapshot.players);
+      scene.syncFreeParkingPot(snapshot.freeParkingPot);
       renderHUD();
       scheduleBotIfNeeded();
       return;
@@ -826,6 +834,8 @@ async function playEvent(event, snapshot) {
 
     case 'POT_WON': {
       sound.playBuy();
+      scene.syncFreeParkingPot(snapshot.freeParkingPot);
+      scene.spawnCelebrationBurst(14, '#FFC83D');
       showToast(`Jackpot Parkir Bebas +$${event.amount}!`, 'positive');
       renderHUD();
       scheduleBotIfNeeded();
@@ -854,6 +864,7 @@ async function playEvent(event, snapshot) {
 
     case 'CARD_DRAWN': {
       app.lastDrawnCard = event.card;
+      scene.pulseCardDeck(event.card?.deck);
       updateOnScreenChanceCard(event.card, active?.name);
       renderHUD();
       openChanceCardModal(event.card, active);
@@ -863,6 +874,7 @@ async function playEvent(event, snapshot) {
 
     case 'CARD_RESOLVED': {
       dom.modalCard.hidden = true;
+      scene.syncFreeParkingPot(snapshot.freeParkingPot);
       if (event.delta > 0) {
         sound.playCashIn();
         showToast(`Kartu Perintah: +$${event.delta}`, 'positive');
@@ -880,8 +892,8 @@ async function playEvent(event, snapshot) {
     case 'TURN_CHANGED': {
       dom.modalBuy.hidden = true;
       dom.modalCard.hidden = true;
-      scene.setActivePlayer(event.activePlayerId);
       const nextP = snapshot.players.find((p) => p.id === event.activePlayerId);
+      scene.setActivePlayer(event.activePlayerId, nextP?.color);
       if (nextP) sound.playAnimalVoice(nextP.animal, Boolean(event.extraTurn));
       if (event.extraTurn) {
         showToast(`${nextP?.name} lempar lagi (Dadu Kembar)!`, 'amber');

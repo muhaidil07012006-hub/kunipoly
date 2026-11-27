@@ -1,7 +1,6 @@
 // ==========================================================================
-// 18 Iconic CAPITAL CITY Illustrations + Crisp Board & Dice Textures
-// Jakarta, Bangkok, Singapura, Seoul, Beijing, Tokyo, Roma, Paris, Berlin,
-// Amsterdam, Bern, London, Brasilia, Ottawa, Washington DC, Kairo, Canberra, Abu Dhabi
+// Vibrant 18 Capital City Illustrations + Gold-Ocean World Atlas Center
+// + Illustrated 3D Card Deck Textures + Rich Wood Grain Frame + Dice
 // ==========================================================================
 
 import * as THREE from 'three';
@@ -10,7 +9,7 @@ import { COLOR_GROUPS } from '../data/boardData.js';
 const artUrlCache = new Map();
 
 /**
- * Draws a vibrant illustrated scene of each country's CAPITAL CITY!
+ * Draws a vivid, high-contrast illustrated scene of each country's CAPITAL CITY!
  */
 export function drawCapitalIllustration(ctx, code, capitalName, x, y, w, h) {
   ctx.save();
@@ -29,187 +28,183 @@ export function drawCapitalIllustration(ctx, code, capitalName, x, y, w, h) {
 
   switch (code) {
     case 'ID': {
-      // JAKARTA — Monas (Monumen Nasional) + golden flame + Sudirman skyline
-      sky('#5CA9E8', '#FFE1B0');
-      ctx.fillStyle = '#4B8B5A';
+      // JAKARTA — Monas + Golden Flame + Vibrant Sunset Skyline
+      sky('#2E8BE0', '#FFD285');
+      ctx.fillStyle = '#318A4F';
       ctx.fillRect(0, h * 0.78, w, h * 0.22);
-      // Jakarta skyscrapers in background
-      ctx.fillStyle = '#6C84A3';
-      ctx.fillRect(w * 0.1, h * 0.44, w * 0.13, h * 0.36);
-      ctx.fillRect(w * 0.25, h * 0.52, w * 0.11, h * 0.28);
-      ctx.fillRect(w * 0.72, h * 0.4, w * 0.14, h * 0.4);
-      ctx.fillRect(w * 0.87, h * 0.55, w * 0.1, h * 0.25);
-      // Monas Monument (white marble obelisk + goblet base + gold flame!)
-      ctx.fillStyle = '#F7F5EE';
-      ctx.fillRect(w * 0.38, h * 0.68, w * 0.24, h * 0.12); // museum base
+      ctx.fillStyle = '#4B698F';
+      ctx.fillRect(w * 0.08, h * 0.42, w * 0.14, h * 0.38);
+      ctx.fillRect(w * 0.24, h * 0.52, w * 0.11, h * 0.28);
+      ctx.fillRect(w * 0.72, h * 0.38, w * 0.15, h * 0.42);
+      ctx.fillRect(w * 0.88, h * 0.54, w * 0.1, h * 0.26);
+      // Warm lit skyscraper windows
+      ctx.fillStyle = '#FFF0B8';
+      ctx.fillRect(w * 0.11, h * 0.48, 4, 4); ctx.fillRect(w * 0.16, h * 0.56, 4, 4);
+      ctx.fillRect(w * 0.76, h * 0.45, 4, 4); ctx.fillRect(w * 0.81, h * 0.53, 4, 4);
+      // Monas Monument
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(w * 0.37, h * 0.67, w * 0.26, h * 0.13);
       ctx.beginPath();
-      ctx.moveTo(w * 0.43, h * 0.68);
-      ctx.lineTo(w * 0.47, h * 0.2);
-      ctx.lineTo(w * 0.53, h * 0.2);
-      ctx.lineTo(w * 0.57, h * 0.68);
+      ctx.moveTo(w * 0.43, h * 0.67);
+      ctx.lineTo(w * 0.47, h * 0.19);
+      ctx.lineTo(w * 0.53, h * 0.19);
+      ctx.lineTo(w * 0.57, h * 0.67);
       ctx.closePath();
       ctx.fill();
-      // Golden Flame at Monas tip
-      ctx.fillStyle = '#F5B82E';
+      ctx.fillStyle = '#FFB703';
       ctx.beginPath();
-      ctx.moveTo(w * 0.5, h * 0.06);
-      ctx.quadraticCurveTo(w * 0.55, h * 0.15, w * 0.5, h * 0.21);
-      ctx.quadraticCurveTo(w * 0.45, h * 0.15, w * 0.5, h * 0.06);
+      ctx.moveTo(w * 0.5, h * 0.04);
+      ctx.quadraticCurveTo(w * 0.56, h * 0.14, w * 0.5, h * 0.21);
+      ctx.quadraticCurveTo(w * 0.44, h * 0.14, w * 0.5, h * 0.04);
       ctx.fill();
       break;
     }
 
     case 'TH': {
-      // BANGKOK — Grand Palace Golden Spires & Chao Phraya River
-      sky('#55A5DF', '#FCE0B2');
-      ctx.fillStyle = '#2A7DA8';
+      // BANGKOK — Grand Palace Golden Spires & River
+      sky('#2E8FD6', '#FFD58E');
+      ctx.fillStyle = '#1B74A8';
       ctx.fillRect(0, h * 0.76, w, h * 0.24);
-      ctx.fillStyle = '#E8AF38';
+      ctx.fillStyle = '#F2B124';
       ctx.beginPath();
-      ctx.moveTo(w * 0.5, h * 0.1);
-      ctx.lineTo(w * 0.61, h * 0.76);
-      ctx.lineTo(w * 0.39, h * 0.76);
+      ctx.moveTo(w * 0.5, h * 0.08);
+      ctx.lineTo(w * 0.62, h * 0.76);
+      ctx.lineTo(w * 0.38, h * 0.76);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = '#C93E30';
+      ctx.fillStyle = '#D63829';
       ctx.beginPath();
-      ctx.moveTo(w * 0.2, h * 0.76);
-      ctx.lineTo(w * 0.35, h * 0.54);
-      ctx.lineTo(w * 0.65, h * 0.54);
-      ctx.lineTo(w * 0.8, h * 0.76);
+      ctx.moveTo(w * 0.18, h * 0.76);
+      ctx.lineTo(w * 0.35, h * 0.52);
+      ctx.lineTo(w * 0.65, h * 0.52);
+      ctx.lineTo(w * 0.82, h * 0.76);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = '#FFF8E7';
-      ctx.fillRect(w * 0.34, h * 0.62, w * 0.32, h * 0.14);
+      ctx.fillStyle = '#FFFDF5';
+      ctx.fillRect(w * 0.34, h * 0.61, w * 0.32, h * 0.15);
       break;
     }
 
     case 'SG': {
-      // SINGAPURA — Marina Bay Sands + Esplanade Bay
-      sky('#4D98E0', '#BCE2FA');
-      ctx.fillStyle = '#1E6D9F';
+      // SINGAPURA — Marina Bay Sands + Vibrant Bay
+      sky('#2C84D6', '#A8DCFF');
+      ctx.fillStyle = '#146299';
       ctx.fillRect(0, h * 0.76, w, h * 0.24);
-      ctx.fillStyle = '#EEF4F9';
-      [0.24, 0.45, 0.66].forEach((px) => {
-        ctx.fillRect(w * px, h * 0.35, w * 0.11, h * 0.43);
+      ctx.fillStyle = '#F7FBFF';
+      [0.23, 0.445, 0.66].forEach((px) => {
+        ctx.fillRect(w * px, h * 0.34, w * 0.115, h * 0.44);
       });
-      ctx.fillStyle = '#2A4362';
+      ctx.fillStyle = '#1D3554';
       ctx.beginPath();
-      ctx.roundRect(w * 0.14, h * 0.26, w * 0.74, h * 0.11, 8);
+      ctx.roundRect(w * 0.13, h * 0.25, w * 0.75, h * 0.11, 8);
       ctx.fill();
-      ctx.fillStyle = '#6BD48E';
-      ctx.fillRect(w * 0.2, h * 0.24, w * 0.6, 4);
+      ctx.fillStyle = '#4ADE80';
+      ctx.fillRect(w * 0.2, h * 0.23, w * 0.6, 4.5);
       break;
     }
 
     case 'KR': {
-      // SEOUL — N Seoul Tower + Han River + Bukhansan hills
-      sky('#73ACE6', '#FBD6DF');
-      ctx.fillStyle = '#4B7D59';
+      // SEOUL — N Seoul Tower + Cherry Blossoms
+      sky('#4894E2', '#FFC4D4');
+      ctx.fillStyle = '#367A4B';
       ctx.beginPath();
-      ctx.ellipse(w * 0.5, h * 0.92, w * 0.62, h * 0.34, 0, Math.PI, 0);
+      ctx.ellipse(w * 0.5, h * 0.92, w * 0.62, h * 0.35, 0, Math.PI, 0);
       ctx.fill();
-      ctx.fillStyle = '#F7F8FB';
-      ctx.fillRect(w * 0.47, h * 0.28, w * 0.06, h * 0.44);
-      ctx.fillStyle = '#D94B4B';
-      ctx.fillRect(w * 0.41, h * 0.26, w * 0.18, h * 0.1);
-      ctx.fillStyle = '#243044';
-      ctx.fillRect(w * 0.49, h * 0.1, 3, h * 0.17);
-      ctx.fillStyle = '#F8A2BA';
-      [[0.22, 0.68], [0.3, 0.63], [0.74, 0.65], [0.82, 0.72]].forEach(([px, py]) => {
-        ctx.beginPath(); ctx.arc(w * px, h * py, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(w * 0.47, h * 0.27, w * 0.06, h * 0.45);
+      ctx.fillStyle = '#E63946';
+      ctx.fillRect(w * 0.4, h * 0.25, w * 0.2, h * 0.11);
+      ctx.fillStyle = '#1D283A';
+      ctx.fillRect(w * 0.49, h * 0.08, 3.5, h * 0.18);
+      ctx.fillStyle = '#FF94B2';
+      [[0.21, 0.67], [0.29, 0.62], [0.75, 0.64], [0.83, 0.71]].forEach(([px, py]) => {
+        ctx.beginPath(); ctx.arc(w * px, h * py, 8, 0, Math.PI * 2); ctx.fill();
       });
       break;
     }
 
     case 'CN': {
-      // BEIJING — Forbidden City (Tiananmen Crimson Gate & Golden Roof)
-      sky('#6EA7DE', '#FCE0B2');
-      ctx.fillStyle = '#D6C9B2';
+      // BEIJING — Forbidden City Crimson Gate & Gold Roof
+      sky('#3E8EDB', '#FFD594');
+      ctx.fillStyle = '#DCCBB0';
       ctx.fillRect(0, h * 0.78, w, h * 0.22);
-      // Crimson Palace Wall
-      ctx.fillStyle = '#B82924';
-      ctx.fillRect(w * 0.12, h * 0.54, w * 0.76, h * 0.26);
-      // 3 Arched Gates
-      ctx.fillStyle = '#4A1816';
+      ctx.fillStyle = '#C4231F';
+      ctx.fillRect(w * 0.11, h * 0.53, w * 0.78, h * 0.27);
+      ctx.fillStyle = '#451210';
       [0.32, 0.5, 0.68].forEach((px) => {
         ctx.beginPath();
-        ctx.arc(w * px, h * 0.69, 7, Math.PI, 0);
-        ctx.fillRect(w * px - 7, h * 0.69, 14, h * 0.12);
+        ctx.arc(w * px, h * 0.68, 7.5, Math.PI, 0);
+        ctx.fillRect(w * px - 7.5, h * 0.68, 15, h * 0.13);
         ctx.fill();
       });
-      // Imperial Double Golden Roof
-      ctx.fillStyle = '#E5A932';
+      ctx.fillStyle = '#F5B324';
       ctx.beginPath();
-      ctx.moveTo(w * 0.14, h * 0.54);
-      ctx.lineTo(w * 0.28, h * 0.36);
-      ctx.lineTo(w * 0.72, h * 0.36);
-      ctx.lineTo(w * 0.86, h * 0.54);
+      ctx.moveTo(w * 0.13, h * 0.54);
+      ctx.lineTo(w * 0.28, h * 0.35);
+      ctx.lineTo(w * 0.72, h * 0.35);
+      ctx.lineTo(w * 0.87, h * 0.54);
       ctx.closePath();
       ctx.fill();
       ctx.beginPath();
-      ctx.moveTo(w * 0.24, h * 0.37);
-      ctx.lineTo(w * 0.38, h * 0.22);
-      ctx.lineTo(w * 0.62, h * 0.22);
-      ctx.lineTo(w * 0.76, h * 0.37);
+      ctx.moveTo(w * 0.24, h * 0.36);
+      ctx.lineTo(w * 0.38, h * 0.2);
+      ctx.lineTo(w * 0.62, h * 0.2);
+      ctx.lineTo(w * 0.76, h * 0.36);
       ctx.closePath();
       ctx.fill();
       break;
     }
 
     case 'JP': {
-      // TOKYO — Tokyo Tower (Vermilion-White) + Shinjuku Skyline + Fuji Backdrop
-      sky('#69ADEA', '#FFD7CC');
-      // Distant Fuji silhouette behind Tokyo
-      ctx.fillStyle = '#738FB5';
+      // TOKYO — Bright Red-White Tokyo Tower + Fuji
+      sky('#3C94E8', '#FFC6B8');
+      ctx.fillStyle = '#4A6FA3';
       ctx.beginPath();
-      ctx.moveTo(w * 0.52, h * 0.8);
-      ctx.lineTo(w * 0.78, h * 0.36);
-      ctx.lineTo(w * 1.02, h * 0.8);
+      ctx.moveTo(w * 0.5, h * 0.82);
+      ctx.lineTo(w * 0.78, h * 0.32);
+      ctx.lineTo(w * 1.04, h * 0.82);
       ctx.fill();
       ctx.fillStyle = '#FFFFFF';
       ctx.beginPath();
-      ctx.moveTo(w * 0.7, h * 0.49);
-      ctx.lineTo(w * 0.78, h * 0.36);
-      ctx.lineTo(w * 0.86, h * 0.49);
+      ctx.moveTo(w * 0.69, h * 0.48);
+      ctx.lineTo(w * 0.78, h * 0.32);
+      ctx.lineTo(w * 0.87, h * 0.48);
       ctx.fill();
-      // Tokyo city buildings
-      ctx.fillStyle = '#334562';
-      ctx.fillRect(w * 0.08, h * 0.54, w * 0.14, h * 0.32);
-      ctx.fillRect(w * 0.64, h * 0.58, w * 0.14, h * 0.28);
-      ctx.fillRect(w * 0.8, h * 0.5, w * 0.12, h * 0.36);
-      // Iconic Red & White Tokyo Tower
-      ctx.fillStyle = '#E04233';
+      ctx.fillStyle = '#243552';
+      ctx.fillRect(w * 0.08, h * 0.52, w * 0.14, h * 0.34);
+      ctx.fillRect(w * 0.64, h * 0.56, w * 0.14, h * 0.3);
+      ctx.fillRect(w * 0.8, h * 0.48, w * 0.12, h * 0.38);
+      ctx.fillStyle = '#EC382B';
       ctx.beginPath();
-      ctx.moveTo(w * 0.42, h * 0.1);
-      ctx.lineTo(w * 0.56, h * 0.86);
-      ctx.lineTo(w * 0.28, h * 0.86);
+      ctx.moveTo(w * 0.42, h * 0.08);
+      ctx.lineTo(w * 0.57, h * 0.86);
+      ctx.lineTo(w * 0.27, h * 0.86);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(w * 0.36, h * 0.32, w * 0.12, h * 0.1);
-      ctx.fillRect(w * 0.32, h * 0.56, w * 0.2, h * 0.1);
+      ctx.fillRect(w * 0.35, h * 0.32, w * 0.14, h * 0.1);
+      ctx.fillRect(w * 0.31, h * 0.56, w * 0.22, h * 0.1);
       break;
     }
 
     case 'IT': {
-      // ROMA — Colosseum under bright Roman sky
-      sky('#6DB3E8', '#FCE4B0');
-      ctx.fillStyle = '#6A9454';
+      // ROMA — Golden Colosseum
+      sky('#3B97E0', '#FFD994');
+      ctx.fillStyle = '#4D8E47';
       ctx.fillRect(0, h * 0.78, w, h * 0.22);
-      ctx.fillStyle = '#E0C49B';
+      ctx.fillStyle = '#E8C389';
       ctx.beginPath();
-      ctx.roundRect(w * 0.14, h * 0.3, w * 0.72, h * 0.5, 8);
+      ctx.roundRect(w * 0.14, h * 0.28, w * 0.72, h * 0.52, 8);
       ctx.fill();
-      ctx.fillStyle = '#6DB3E8';
-      ctx.fillRect(w * 0.56, h * 0.26, w * 0.34, h * 0.14);
-      ctx.fillStyle = '#755B40';
+      ctx.fillStyle = '#3B97E0';
+      ctx.fillRect(w * 0.56, h * 0.24, w * 0.34, h * 0.15);
+      ctx.fillStyle = '#6B4C2E';
       for (let r = 0; r < 2; r++) {
         for (let c = 0; c < 4; c++) {
           if (r === 0 && c >= 2) continue;
           ctx.beginPath();
-          ctx.arc(w * (0.24 + c * 0.17), h * (0.47 + r * 0.2), 6, Math.PI, 0);
-          ctx.fillRect(w * (0.24 + c * 0.17) - 6, h * (0.47 + r * 0.2), 12, 9);
+          ctx.arc(w * (0.24 + c * 0.17), h * (0.46 + r * 0.2), 6.5, Math.PI, 0);
+          ctx.fillRect(w * (0.24 + c * 0.17) - 6.5, h * (0.46 + r * 0.2), 13, 10);
           ctx.fill();
         }
       }
@@ -217,66 +212,58 @@ export function drawCapitalIllustration(ctx, code, capitalName, x, y, w, h) {
     }
 
     case 'FR': {
-      // PARIS — Eiffel Tower + Champ de Mars
-      sky('#6C8EE0', '#FBC2B5');
-      ctx.fillStyle = '#4B7D56';
+      // PARIS — Eiffel Tower Sunset
+      sky('#4D74DB', '#FFB3A2');
+      ctx.fillStyle = '#347A4B';
       ctx.fillRect(0, h * 0.82, w, h * 0.18);
-      ctx.fillStyle = '#3B4254';
+      ctx.fillStyle = '#2B3345';
       ctx.beginPath();
-      ctx.moveTo(w * 0.5, h * 0.1);
-      ctx.quadraticCurveTo(w * 0.46, h * 0.55, w * 0.24, h * 0.84);
+      ctx.moveTo(w * 0.5, h * 0.08);
+      ctx.quadraticCurveTo(w * 0.46, h * 0.55, w * 0.23, h * 0.84);
       ctx.lineTo(w * 0.35, h * 0.84);
       ctx.quadraticCurveTo(w * 0.5, h * 0.62, w * 0.65, h * 0.84);
-      ctx.lineTo(w * 0.76, h * 0.84);
-      ctx.quadraticCurveTo(w * 0.54, h * 0.55, w * 0.5, h * 0.1);
+      ctx.lineTo(w * 0.77, h * 0.84);
+      ctx.quadraticCurveTo(w * 0.54, h * 0.55, w * 0.5, h * 0.08);
       ctx.fill();
-      ctx.fillRect(w * 0.34, h * 0.58, w * 0.32, 5);
-      ctx.fillRect(w * 0.4, h * 0.4, w * 0.2, 4);
+      ctx.fillRect(w * 0.33, h * 0.58, w * 0.34, 5.5);
+      ctx.fillRect(w * 0.39, h * 0.4, w * 0.22, 4.5);
       break;
     }
 
     case 'DE': {
-      // BERLIN — Brandenburg Gate (Brandenburger Tor + Quadriga)
-      sky('#69A6E3', '#FBE0B8');
-      ctx.fillStyle = '#C9B99B';
+      // BERLIN — Brandenburg Gate
+      sky('#3E91DE', '#FFD69E');
+      ctx.fillStyle = '#C9B490';
       ctx.fillRect(0, h * 0.78, w, h * 0.22);
-      ctx.fillStyle = '#E6D6B8';
-      // 6 Neoclassical Columns
+      ctx.fillStyle = '#EFE0C2';
       [0.18, 0.3, 0.42, 0.54, 0.66, 0.78].forEach((px) => {
-        ctx.fillRect(w * px, h * 0.4, w * 0.06, h * 0.38);
+        ctx.fillRect(w * px, h * 0.39, w * 0.06, h * 0.39);
       });
-      // Top Entablature & Attic
-      ctx.fillRect(w * 0.14, h * 0.32, w * 0.72, h * 0.1);
-      ctx.fillRect(w * 0.34, h * 0.24, w * 0.32, h * 0.09);
-      // Green Copper Quadriga statue on top
-      ctx.fillStyle = '#3D7E68';
-      ctx.beginPath();
-      ctx.arc(w * 0.5, h * 0.2, 10, Math.PI, 0);
-      ctx.fill();
+      ctx.fillRect(w * 0.14, h * 0.31, w * 0.72, h * 0.1);
+      ctx.fillRect(w * 0.34, h * 0.22, w * 0.32, h * 0.1);
+      ctx.fillStyle = '#2A8F6B';
+      ctx.beginPath(); ctx.arc(w * 0.5, h * 0.19, 10.5, Math.PI, 0); ctx.fill();
       break;
     }
 
     case 'NL': {
-      // AMSTERDAM — Iconic Gabled Canal Houses + Bridge over Canal
-      sky('#68B2EA', '#D9EEFF');
-      ctx.fillStyle = '#2B7DA8';
+      // AMSTERDAM — Vivid Canal Houses
+      sky('#3C9CE6', '#C8E8FF');
+      ctx.fillStyle = '#1B75A8';
       ctx.fillRect(0, h * 0.74, w, h * 0.26);
-      // Colorful stepped-gable Amsterdam canal houses
       const houses = [
-        [0.12, 0.32, '#C84B31'],
-        [0.29, 0.26, '#2E4057'],
-        [0.46, 0.3, '#D98C2B'],
-        [0.63, 0.24, '#3B6E52'],
-        [0.78, 0.34, '#8B3A3A'],
+        [0.11, 0.3, '#D9432B'],
+        [0.28, 0.24, '#243A57'],
+        [0.45, 0.28, '#E8951E'],
+        [0.62, 0.22, '#2B7A4B'],
+        [0.78, 0.32, '#992E38'],
       ];
       houses.forEach(([px, py, col]) => {
         ctx.fillStyle = col;
-        ctx.fillRect(w * px, h * py, w * 0.16, h * (0.76 - py));
-        // Stepped white gable trim
-        ctx.fillStyle = '#FAF5E8';
-        ctx.fillRect(w * px + 3, h * py - 5, w * 0.16 - 6, 5);
-        // Bright windows
-        ctx.fillStyle = '#FFF5D6';
+        ctx.fillRect(w * px, h * py, w * 0.165, h * (0.76 - py));
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(w * px + 3, h * py - 5, w * 0.165 - 6, 5);
+        ctx.fillStyle = '#FFEFA8';
         ctx.fillRect(w * px + 5, h * (py + 0.1), 5, 8);
         ctx.fillRect(w * px + 14, h * (py + 0.1), 5, 8);
         ctx.fillRect(w * px + 5, h * (py + 0.28), 5, 8);
@@ -286,199 +273,185 @@ export function drawCapitalIllustration(ctx, code, capitalName, x, y, w, h) {
     }
 
     case 'CH': {
-      // BERN — Zytglogge Medieval Clock Tower & Red-Roof Old Town + Alps
-      sky('#62A4E4', '#D7ECFC');
-      // Distant Alps
-      ctx.fillStyle = '#8AA4C2';
-      ctx.beginPath(); ctx.moveTo(0, h * 0.76); ctx.lineTo(w * 0.25, h * 0.38); ctx.lineTo(w * 0.55, h * 0.76); ctx.fill();
-      ctx.fillStyle = '#D9B68C';
+      // BERN — Zytglogge Clock Tower
+      sky('#3A90E0', '#C6E6FC');
+      ctx.fillStyle = '#6D8FB5';
+      ctx.beginPath(); ctx.moveTo(0, h * 0.76); ctx.lineTo(w * 0.25, h * 0.36); ctx.lineTo(w * 0.55, h * 0.76); ctx.fill();
+      ctx.fillStyle = '#DFB682';
       ctx.fillRect(w * 0.34, h * 0.34, w * 0.32, h * 0.5);
-      // Steep red Bernese roof + spire
-      ctx.fillStyle = '#C93E30';
+      ctx.fillStyle = '#D93B2B';
       ctx.beginPath();
-      ctx.moveTo(w * 0.3, h * 0.36);
-      ctx.lineTo(w * 0.5, h * 0.1);
-      ctx.lineTo(w * 0.7, h * 0.36);
+      ctx.moveTo(w * 0.29, h * 0.36);
+      ctx.lineTo(w * 0.5, h * 0.08);
+      ctx.lineTo(w * 0.71, h * 0.36);
       ctx.closePath();
       ctx.fill();
-      // Astronomical Gold Clock Face
-      ctx.fillStyle = '#1E2A3F';
-      ctx.beginPath(); ctx.arc(w * 0.5, h * 0.54, 13, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#F2C14E';
-      ctx.lineWidth = 3;
+      ctx.fillStyle = '#182438';
+      ctx.beginPath(); ctx.arc(w * 0.5, h * 0.54, 13.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#FFC233';
+      ctx.lineWidth = 3.5;
       ctx.stroke();
       break;
     }
 
     case 'GB': {
-      // LONDON — Big Ben Clock Tower + Red Bus + Thames
-      sky('#71A3D8', '#EAD7C5');
-      ctx.fillStyle = '#31648A';
+      // LONDON — Big Ben + Red Bus
+      sky('#448AD4', '#F0CFAF');
+      ctx.fillStyle = '#205B87';
       ctx.fillRect(0, h * 0.8, w, h * 0.2);
-      ctx.fillStyle = '#D4AF7A';
-      ctx.fillRect(w * 0.38, h * 0.26, w * 0.24, h * 0.56);
-      ctx.fillStyle = '#324256';
+      ctx.fillStyle = '#DFB473';
+      ctx.fillRect(w * 0.38, h * 0.25, w * 0.24, h * 0.57);
+      ctx.fillStyle = '#27384D';
       ctx.beginPath();
-      ctx.moveTo(w * 0.36, h * 0.26);
-      ctx.lineTo(w * 0.5, h * 0.08);
-      ctx.lineTo(w * 0.64, h * 0.26);
+      ctx.moveTo(w * 0.35, h * 0.25);
+      ctx.lineTo(w * 0.5, h * 0.07);
+      ctx.lineTo(w * 0.65, h * 0.25);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = '#FFFDF5';
-      ctx.beginPath(); ctx.arc(w * 0.5, h * 0.42, 10, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#D62828';
-      ctx.beginPath(); ctx.roundRect(w * 0.1, h * 0.66, w * 0.26, h * 0.14, 3); ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath(); ctx.arc(w * 0.5, h * 0.42, 10.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#E02424';
+      ctx.beginPath(); ctx.roundRect(w * 0.09, h * 0.65, w * 0.27, h * 0.15, 3); ctx.fill();
       break;
     }
 
     case 'BR': {
-      // BRASILIA — Iconic Modernist Cathedral of Brasilia (Oscar Niemeyer Crown!)
-      sky('#4DA9E8', '#FCE1A6');
-      ctx.fillStyle = '#3C8854';
+      // BRASILIA — Cathedral of Brasilia
+      sky('#2B96E3', '#FFD685');
+      ctx.fillStyle = '#2D8A4E';
       ctx.fillRect(0, h * 0.76, w, h * 0.24);
-      // Blue glass hyperboloid dome
-      ctx.fillStyle = '#5BBCE8';
+      ctx.fillStyle = '#3CB8EB';
       ctx.beginPath();
-      ctx.moveTo(w * 0.22, h * 0.78);
-      ctx.quadraticCurveTo(w * 0.45, h * 0.44, w * 0.36, h * 0.22);
-      ctx.lineTo(w * 0.64, h * 0.22);
-      ctx.quadraticCurveTo(w * 0.55, h * 0.44, w * 0.78, h * 0.78);
+      ctx.moveTo(w * 0.21, h * 0.78);
+      ctx.quadraticCurveTo(w * 0.45, h * 0.44, w * 0.36, h * 0.21);
+      ctx.lineTo(w * 0.64, h * 0.21);
+      ctx.quadraticCurveTo(w * 0.55, h * 0.44, w * 0.79, h * 0.78);
       ctx.closePath();
       ctx.fill();
-      // White curved concrete ribs
       ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 4.2;
       [-0.24, -0.12, 0, 0.12, 0.24].forEach((off) => {
         ctx.beginPath();
         ctx.moveTo(w * (0.5 + off * 1.15), h * 0.78);
-        ctx.quadraticCurveTo(w * (0.5 + off * 0.35), h * 0.44, w * (0.5 + off * 0.7), h * 0.18);
+        ctx.quadraticCurveTo(w * (0.5 + off * 0.35), h * 0.44, w * (0.5 + off * 0.7), h * 0.17);
         ctx.stroke();
       });
       break;
     }
 
     case 'CA': {
-      // OTTAWA — Parliament Hill Peace Tower + Rideau Canal
-      sky('#64A8E6', '#D9EEFF');
-      ctx.fillStyle = '#3A8258';
+      // OTTAWA — Parliament Hill Peace Tower
+      sky('#3A92E2', '#CBEAFF');
+      ctx.fillStyle = '#2A824F';
       ctx.fillRect(0, h * 0.74, w, h * 0.26);
-      // Gothic Parliament wing
-      ctx.fillStyle = '#D9CCB2';
-      ctx.fillRect(w * 0.14, h * 0.5, w * 0.72, h * 0.28);
-      // Copper green roofs
-      ctx.fillStyle = '#3E9A7A';
-      ctx.fillRect(w * 0.12, h * 0.45, w * 0.76, h * 0.08);
-      // Tall Central Peace Tower
-      ctx.fillStyle = '#E5DAC2';
-      ctx.fillRect(w * 0.43, h * 0.22, w * 0.14, h * 0.56);
-      ctx.fillStyle = '#3E9A7A';
+      ctx.fillStyle = '#E3D3B3';
+      ctx.fillRect(w * 0.13, h * 0.5, w * 0.74, h * 0.28);
+      ctx.fillStyle = '#2BA67D';
+      ctx.fillRect(w * 0.11, h * 0.45, w * 0.78, h * 0.08);
+      ctx.fillStyle = '#EFE3CA';
+      ctx.fillRect(w * 0.43, h * 0.21, w * 0.14, h * 0.57);
+      ctx.fillStyle = '#2BA67D';
       ctx.beginPath();
-      ctx.moveTo(w * 0.41, h * 0.23);
-      ctx.lineTo(w * 0.5, h * 0.08);
-      ctx.lineTo(w * 0.59, h * 0.23);
+      ctx.moveTo(w * 0.4, h * 0.22);
+      ctx.lineTo(w * 0.5, h * 0.07);
+      ctx.lineTo(w * 0.6, h * 0.22);
       ctx.closePath();
       ctx.fill();
-      // Clock dot
       ctx.fillStyle = '#FFFFFF';
-      ctx.beginPath(); ctx.arc(w * 0.5, h * 0.36, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(w * 0.5, h * 0.35, 5.5, 0, Math.PI * 2); ctx.fill();
       break;
     }
 
     case 'US': {
-      // WASHINGTON DC — US Capitol White Dome + Reflecting Pool
-      sky('#5C9CE0', '#FFD7AE');
-      ctx.fillStyle = '#4B8859';
+      // WASHINGTON DC — US Capitol White Dome
+      sky('#3784DB', '#FFCC96');
+      ctx.fillStyle = '#38854B';
       ctx.fillRect(0, h * 0.76, w, h * 0.24);
-      // Capitol White Wings
-      ctx.fillStyle = '#F7F6F2';
-      ctx.fillRect(w * 0.12, h * 0.54, w * 0.76, h * 0.24);
-      // Center Drum + Iconic White Dome
-      ctx.fillRect(w * 0.38, h * 0.38, w * 0.24, h * 0.2);
-      ctx.beginPath();
-      ctx.arc(w * 0.5, h * 0.38, w * 0.12, Math.PI, 0);
-      ctx.fill();
-      ctx.fillRect(w * 0.485, h * 0.14, w * 0.03, h * 0.12);
-      // Column lines
-      ctx.fillStyle = '#C4CDD9';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(w * 0.11, h * 0.54, w * 0.78, h * 0.24);
+      ctx.fillRect(w * 0.38, h * 0.37, w * 0.24, h * 0.2);
+      ctx.beginPath(); ctx.arc(w * 0.5, h * 0.37, w * 0.12, Math.PI, 0); ctx.fill();
+      ctx.fillRect(w * 0.485, h * 0.13, w * 0.03, h * 0.12);
+      ctx.fillStyle = '#BAC6D6';
       for (let i = 0; i < 6; i++) {
-        ctx.fillRect(w * (0.18 + i * 0.12), h * 0.58, 3, h * 0.16);
+        ctx.fillRect(w * (0.18 + i * 0.12), h * 0.58, 3.5, h * 0.16);
       }
       break;
     }
 
     case 'EG': {
-      // KAIRO — Pyramids of Giza & Cairo Golden Sun
-      sky('#F59D47', '#FFE5A8');
+      // KAIRO — Pyramids of Giza
+      sky('#F58927', '#FFE091');
       ctx.fillStyle = '#FFF7D6';
-      ctx.beginPath(); ctx.arc(w * 0.78, h * 0.26, 13, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#E0AE60';
+      ctx.beginPath(); ctx.arc(w * 0.78, h * 0.25, 14, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#E6AA4E';
       ctx.fillRect(0, h * 0.74, w, h * 0.26);
-      ctx.fillStyle = '#C98F3B';
-      ctx.beginPath(); ctx.moveTo(w * 0.08, h * 0.78); ctx.lineTo(w * 0.36, h * 0.3); ctx.lineTo(w * 0.64, h * 0.78); ctx.fill();
-      ctx.fillStyle = '#E2AA52';
-      ctx.beginPath(); ctx.moveTo(w * 0.36, h * 0.3); ctx.lineTo(w * 0.48, h * 0.78); ctx.lineTo(w * 0.64, h * 0.78); ctx.fill();
-      ctx.fillStyle = '#B57B2E';
-      ctx.beginPath(); ctx.moveTo(w * 0.48, h * 0.8); ctx.lineTo(w * 0.72, h * 0.44); ctx.lineTo(w * 0.94, h * 0.8); ctx.fill();
+      ctx.fillStyle = '#C9872A';
+      ctx.beginPath(); ctx.moveTo(w * 0.07, h * 0.78); ctx.lineTo(w * 0.36, h * 0.28); ctx.lineTo(w * 0.65, h * 0.78); ctx.fill();
+      ctx.fillStyle = '#EBB04B';
+      ctx.beginPath(); ctx.moveTo(w * 0.36, h * 0.28); ctx.lineTo(w * 0.48, h * 0.78); ctx.lineTo(w * 0.65, h * 0.78); ctx.fill();
+      ctx.fillStyle = '#B3721E';
+      ctx.beginPath(); ctx.moveTo(w * 0.48, h * 0.8); ctx.lineTo(w * 0.72, h * 0.42); ctx.lineTo(w * 0.95, h * 0.8); ctx.fill();
       break;
     }
 
     case 'AU': {
-      // CANBERRA — Parliament House Iconic Flagmast + Lake Burley Griffin
-      sky('#56A8E8', '#CFEFFF');
-      ctx.fillStyle = '#1E78BA';
+      // CANBERRA — Parliament House Flagmast
+      sky('#2E94E6', '#C2EBFF');
+      ctx.fillStyle = '#156CB2';
       ctx.fillRect(0, h * 0.76, w, h * 0.24);
-      // Green Capital Hill slope
-      ctx.fillStyle = '#4E9A5A';
+      ctx.fillStyle = '#3C9A4F';
       ctx.beginPath();
-      ctx.moveTo(w * 0.06, h * 0.78);
-      ctx.lineTo(w * 0.5, h * 0.48);
-      ctx.lineTo(w * 0.94, h * 0.78);
+      ctx.moveTo(w * 0.05, h * 0.78);
+      ctx.lineTo(w * 0.5, h * 0.47);
+      ctx.lineTo(w * 0.95, h * 0.78);
       ctx.closePath();
       ctx.fill();
-      // White Parliament facade
-      ctx.fillStyle = '#F7F8FA';
+      ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(w * 0.24, h * 0.62, w * 0.52, h * 0.16);
-      // Iconic 4-legged stainless steel Flagmast!
       ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 4.2;
       ctx.beginPath();
-      ctx.moveTo(w * 0.36, h * 0.58); ctx.lineTo(w * 0.5, h * 0.16); ctx.lineTo(w * 0.64, h * 0.58);
+      ctx.moveTo(w * 0.36, h * 0.58); ctx.lineTo(w * 0.5, h * 0.14); ctx.lineTo(w * 0.64, h * 0.58);
       ctx.stroke();
-      ctx.fillStyle = '#1B3F8A';
-      ctx.fillRect(w * 0.5, h * 0.14, 18, 10);
+      ctx.fillStyle = '#183C8A';
+      ctx.fillRect(w * 0.5, h * 0.12, 19, 10.5);
       break;
     }
 
     case 'AE':
     default: {
-      // ABU DHABI — Sheikh Zayed Grand Mosque (White Marble Domes & Minarets!)
-      sky('#5A8CD8', '#FCD29F');
-      ctx.fillStyle = '#3A82B5';
-      ctx.fillRect(0, h * 0.78, w, h * 0.22); // Reflecting pool
-      // White Marble Mosque base
+      // ABU DHABI — Sheikh Zayed Grand Mosque
+      sky('#3A78D4', '#FFC585');
+      ctx.fillStyle = '#2574AD';
+      ctx.fillRect(0, h * 0.78, w, h * 0.22);
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(w * 0.18, h * 0.56, w * 0.64, h * 0.24);
-      // Grand Domes
       ctx.beginPath(); ctx.arc(w * 0.5, h * 0.56, 22, Math.PI, 0); ctx.fill();
       ctx.beginPath(); ctx.arc(w * 0.3, h * 0.56, 13, Math.PI, 0); ctx.fill();
       ctx.beginPath(); ctx.arc(w * 0.7, h * 0.56, 13, Math.PI, 0); ctx.fill();
-      // Tall slender Minarets
-      ctx.fillRect(w * 0.14, h * 0.2, w * 0.055, h * 0.6);
-      ctx.fillRect(w * 0.805, h * 0.2, w * 0.055, h * 0.6);
-      // Gold finials
-      ctx.fillStyle = '#E8AE34';
-      ctx.fillRect(w * 0.49, h * 0.25, 3, 10);
-      ctx.fillRect(w * 0.16, h * 0.12, 3, 9);
-      ctx.fillRect(w * 0.825, h * 0.12, 3, 9);
+      ctx.fillRect(w * 0.14, h * 0.19, w * 0.055, h * 0.61);
+      ctx.fillRect(w * 0.805, h * 0.19, w * 0.055, h * 0.61);
+      ctx.fillStyle = '#F5B526';
+      ctx.fillRect(w * 0.49, h * 0.24, 3.5, 11);
+      ctx.fillRect(w * 0.16, h * 0.11, 3.5, 9);
+      ctx.fillRect(w * 0.825, h * 0.11, 3.5, 9);
       break;
     }
   }
 
-  // Clean pill label showing the CAPITAL CITY NAME (e.g. JAKARTA, TOKYO, PARIS)
+  // Subtle top glass sheen across illustration for crisp glossy polish
+  const gloss = ctx.createLinearGradient(0, 0, 0, h * 0.45);
+  gloss.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
+  gloss.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = gloss;
+  ctx.fillRect(0, 0, w, h * 0.45);
+
+  // Clean capital city name badge
   const label = (capitalName || code).toUpperCase();
   ctx.font = '800 11px "Plus Jakarta Sans", sans-serif';
   const tw = Math.min(w - 16, ctx.measureText(label).width + 16);
-  ctx.fillStyle = 'rgba(20, 28, 44, 0.76)';
+  ctx.fillStyle = 'rgba(15, 24, 42, 0.82)';
   ctx.beginPath();
   ctx.roundRect(7, 7, tw, 19, 6);
   ctx.fill();
@@ -489,7 +462,7 @@ export function drawCapitalIllustration(ctx, code, capitalName, x, y, w, h) {
 
   ctx.restore();
 
-  ctx.strokeStyle = 'rgba(24, 32, 48, 0.2)';
+  ctx.strokeStyle = 'rgba(24, 34, 52, 0.25)';
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, 10);
@@ -517,10 +490,10 @@ export function createTileTexture(tile) {
   canvas.height = size;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = '#FFFDF7';
+  ctx.fillStyle = '#FFFDF8';
   ctx.fillRect(0, 0, size, size);
 
-  ctx.strokeStyle = 'rgba(25, 34, 52, 0.16)';
+  ctx.strokeStyle = 'rgba(25, 34, 52, 0.18)';
   ctx.lineWidth = 6;
   ctx.strokeRect(4, 4, size - 8, size - 8);
 
@@ -529,45 +502,48 @@ export function createTileTexture(tile) {
 
     ctx.fillStyle = groupColor;
     ctx.fillRect(8, 8, size - 16, 38);
-    ctx.fillStyle = 'rgba(255,255,255,0.22)';
-    ctx.fillRect(8, 8, size - 16, 8);
+    ctx.fillStyle = 'rgba(255,255,255,0.26)';
+    ctx.fillRect(8, 8, size - 16, 9);
 
-    // Illustrated Capital City Landmark!
-    drawCapitalIllustration(ctx, tile.code, tile.capital, 22, 54, 212, 102);
+    drawCapitalIllustration(ctx, tile.code, tile.capital, 20, 53, 216, 104);
 
-    ctx.fillStyle = '#182234';
+    ctx.fillStyle = '#152033';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const fontSize = tile.name.length > 12 ? 22 : 25;
     ctx.font = `800 ${fontSize}px "Plus Jakarta Sans", sans-serif`;
-    ctx.fillText(tile.name, size / 2, 179, size - 22);
+    ctx.fillText(tile.name, size / 2, 180, size - 22);
 
-    ctx.fillStyle = '#1E2A3F';
+    // Bold high-contrast gold-trimmed price pill
+    ctx.fillStyle = '#18263D';
     ctx.beginPath();
-    ctx.roundRect(66, 202, 124, 36, 18);
+    ctx.roundRect(64, 202, 128, 36, 18);
     ctx.fill();
+    ctx.strokeStyle = '#E5B249';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
 
-    ctx.fillStyle = '#FFFDF7';
+    ctx.fillStyle = '#FFFDF8';
     ctx.font = '800 22px "Plus Jakarta Sans", sans-serif';
     ctx.fillText(`$${tile.price}`, size / 2, 221);
   } else if (tile.type === 'airport') {
-    ctx.fillStyle = '#2A6BB3';
+    ctx.fillStyle = '#1F66B5';
     ctx.fillRect(8, 8, size - 16, 38);
 
-    const g = ctx.createLinearGradient(0, 54, 0, 152);
-    g.addColorStop(0, '#62B0F0');
-    g.addColorStop(1, '#DFF1FF');
+    const g = ctx.createLinearGradient(0, 53, 0, 155);
+    g.addColorStop(0, '#3C9CE8');
+    g.addColorStop(1, '#D8F0FF');
     ctx.fillStyle = g;
-    ctx.beginPath(); ctx.roundRect(22, 54, 212, 98, 10); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(20, 53, 216, 102, 10); ctx.fill();
 
     ctx.save();
-    ctx.translate(size / 2, 103);
-    ctx.fillStyle = '#1C4B82';
+    ctx.translate(size / 2, 104);
+    ctx.fillStyle = '#153F73';
     ctx.beginPath();
-    ctx.moveTo(0, -32);
+    ctx.moveTo(0, -33);
     ctx.lineTo(9, -8);
-    ctx.lineTo(36, 6);
-    ctx.lineTo(36, 15);
+    ctx.lineTo(38, 6);
+    ctx.lineTo(38, 15);
     ctx.lineTo(9, 8);
     ctx.lineTo(7, 25);
     ctx.lineTo(18, 32);
@@ -577,32 +553,42 @@ export function createTileTexture(tile) {
     ctx.lineTo(-18, 32);
     ctx.lineTo(-7, 25);
     ctx.lineTo(-9, 8);
-    ctx.lineTo(-36, 15);
-    ctx.lineTo(-36, 6);
+    ctx.lineTo(-38, 15);
+    ctx.lineTo(-38, 6);
     ctx.lineTo(-9, -8);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
 
-    ctx.fillStyle = '#182234';
+    ctx.fillStyle = '#152033';
     ctx.textAlign = 'center';
     ctx.font = '800 21px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(tile.name, size / 2, 179, size - 22);
+    ctx.fillText(tile.name, size / 2, 180, size - 22);
 
-    ctx.fillStyle = '#2A6BB3';
-    ctx.beginPath(); ctx.roundRect(68, 202, 120, 36, 18); ctx.fill();
+    ctx.fillStyle = '#1F66B5';
+    ctx.beginPath(); ctx.roundRect(66, 202, 124, 36, 18); ctx.fill();
     ctx.fillStyle = '#FFFFFF';
     ctx.font = '800 21px "Plus Jakarta Sans", sans-serif';
     ctx.fillText(`$${tile.price}`, size / 2, 226);
   } else {
     const accent = tile.accent || '#D94436';
     ctx.fillStyle = accent;
-    ctx.fillRect(8, 8, size - 16, 22);
+    ctx.fillRect(8, 8, size - 16, 24);
+
+    // Rich radial glow behind emblem
+    const glow = ctx.createRadialGradient(size / 2, 104, 24, size / 2, 104, 72);
+    glow.addColorStop(0, `${accent}36`);
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(size / 2, 104, 72, 0, Math.PI * 2); ctx.fill();
 
     ctx.fillStyle = accent;
     ctx.beginPath();
     ctx.arc(size / 2, 104, 48, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = '#F7DF9C';
+    ctx.lineWidth = 4;
+    ctx.stroke();
 
     ctx.fillStyle = '#FFFDF8';
     ctx.textAlign = 'center';
@@ -611,7 +597,7 @@ export function createTileTexture(tile) {
     ctx.font = `800 ${badgeFont}px "Plus Jakarta Sans", sans-serif`;
     ctx.fillText(tile.code, size / 2, 106);
 
-    ctx.fillStyle = '#182234';
+    ctx.fillStyle = '#152033';
     ctx.font = '800 25px "Plus Jakarta Sans", sans-serif';
     ctx.fillText(tile.name, size / 2, 182, size - 22);
 
@@ -628,6 +614,10 @@ export function createTileTexture(tile) {
   return tex;
 }
 
+/**
+ * Rich Deep-Ocean Sapphire & Glowing Gold World Atlas for the 6x6 Center of the Board!
+ * Replaces the empty beige center so the whole board pops with luxury tabletop contrast.
+ */
 export function createCenterBoardTexture() {
   const size = 1024;
   const canvas = document.createElement('canvas');
@@ -635,79 +625,278 @@ export function createCenterBoardTexture() {
   canvas.height = size;
   const ctx = canvas.getContext('2d');
 
-  const grad = ctx.createRadialGradient(size / 2, size / 2, 60, size / 2, size / 2, size * 0.72);
-  grad.addColorStop(0, '#F8F2E5');
-  grad.addColorStop(1, '#E8DEC8');
+  // 1. Deep Luminous Royal Ocean Sapphire radial gradient
+  const grad = ctx.createRadialGradient(size / 2, size / 2, 80, size / 2, size / 2, size * 0.72);
+  grad.addColorStop(0, '#224C7A');
+  grad.addColorStop(0.55, '#17365B');
+  grad.addColorStop(1, '#0E223D');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
 
-  ctx.strokeStyle = 'rgba(38, 52, 76, 0.1)';
+  // 2. Stylized Glowing Golden World Map Continents across the Atlas!
+  ctx.save();
+  ctx.fillStyle = 'rgba(235, 190, 96, 0.22)';
+  ctx.strokeStyle = 'rgba(246, 213, 128, 0.42)';
   ctx.lineWidth = 3;
-  [180, 290, 390].forEach((r) => {
-    ctx.beginPath();
-    ctx.arc(size / 2, size / 2, r, 0, Math.PI * 2);
-    ctx.stroke();
-  });
 
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4;
+  const drawBlob = (pts) => {
     ctx.beginPath();
-    ctx.moveTo(size / 2 + Math.cos(a) * 140, size / 2 + Math.sin(a) * 140);
-    ctx.lineTo(size / 2 + Math.cos(a) * 420, size / 2 + Math.sin(a) * 420);
+    pts.forEach(([px, py], i) => {
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.closePath();
+    ctx.fill();
     ctx.stroke();
+  };
+
+  // North America
+  drawBlob([[105, 250], [215, 200], [320, 240], [305, 345], [240, 415], [175, 420], [130, 345]]);
+  // South America
+  drawBlob([[245, 455], [315, 465], [350, 560], [305, 700], [260, 740], [235, 610]]);
+  // Europe + Asia
+  drawBlob([[435, 225], [560, 195], [760, 210], [885, 285], [860, 415], [760, 470], [670, 460], [585, 395], [470, 380], [425, 315]]);
+  // Africa
+  drawBlob([[445, 415], [555, 415], [610, 510], [565, 660], [495, 705], [440, 560]]);
+  // Nusantara / SE Asia islands
+  drawBlob([[740, 505], [820, 515], [810, 555], [730, 545]]);
+  // Australia
+  drawBlob([[745, 595], [865, 585], [895, 680], [800, 720], [735, 660]]);
+  ctx.restore();
+
+  // 3. Crisp Golden Meridian & Compass Rose Geometry
+  ctx.strokeStyle = 'rgba(242, 201, 108, 0.16)';
+  ctx.lineWidth = 2.5;
+  for (let x = 128; x < size; x += 128) {
+    ctx.beginPath(); ctx.moveTo(x, 36); ctx.lineTo(x, size - 36); ctx.stroke();
+  }
+  for (let y = 128; y < size; y += 128) {
+    ctx.beginPath(); ctx.moveTo(36, y); ctx.lineTo(size - 36, y); ctx.stroke();
   }
 
-  ctx.strokeStyle = '#C9963D';
-  ctx.lineWidth = 10;
-  ctx.strokeRect(26, 26, size - 52, size - 52);
-
+  // Ornate Central Compass Star
   ctx.save();
-  ctx.translate(size / 2, size / 2 - 225);
+  ctx.translate(size / 2, size / 2);
+  [185, 265, 365].forEach((r, idx) => {
+    ctx.strokeStyle = idx === 0 ? 'rgba(246, 206, 112, 0.52)' : 'rgba(246, 206, 112, 0.22)';
+    ctx.lineWidth = idx === 0 ? 5 : 2.5;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+  });
+  for (let i = 0; i < 8; i++) {
+    ctx.save();
+    ctx.rotate((i * Math.PI) / 4);
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(246, 206, 112, 0.45)' : 'rgba(246, 206, 112, 0.2)';
+    ctx.beginPath();
+    ctx.moveTo(0, i % 2 === 0 ? -255 : -205);
+    ctx.lineTo(18, -140);
+    ctx.lineTo(0, -160);
+    ctx.lineTo(-18, -140);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+
+  // 4. Double Gold Inlay Border + Japanese Corner Ornaments
+  ctx.strokeStyle = '#E8B84B';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(24, 24, size - 48, size - 48);
+  ctx.strokeStyle = 'rgba(255, 232, 168, 0.45)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(42, 42, size - 84, size - 84);
+
+  // Corner gold medallions
+  [[58, 58], [size - 58, 58], [58, size - 58], [size - 58, size - 58]].forEach(([cx, cy]) => {
+    ctx.fillStyle = '#E8B84B';
+    ctx.beginPath(); ctx.arc(cx, cy, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#D94436';
+    ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2); ctx.fill();
+  });
+
+  // 5. Glowing Brand Crest (top-center, below spinning 3D globe pedestal!)
+  ctx.save();
+  ctx.translate(size / 2, 196);
   ctx.fillStyle = '#D94436';
   ctx.beginPath();
-  ctx.roundRect(-210, -48, 420, 96, 18);
+  ctx.roundRect(-195, -42, 390, 84, 18);
   ctx.fill();
-  ctx.strokeStyle = '#FFFDF7';
+  ctx.strokeStyle = '#F7D77E';
   ctx.lineWidth = 5;
   ctx.stroke();
 
   ctx.fillStyle = '#FFFDF8';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '800 52px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '800 48px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('KUNIPOLY', 0, 2);
   ctx.restore();
 
-  ctx.fillStyle = '#4B5A73';
+  ctx.fillStyle = '#F5D88B';
   ctx.textAlign = 'center';
-  ctx.font = '800 22px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('WORLD CAPITALS EDITION', size / 2, size / 2 - 144);
+  ctx.font = '800 20px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('WORLD CAPITALS EDITION', size / 2, 266);
 
-  const drawDeckSlot = (cx, cy, label, bg, border) => {
+  // Glowing Card Deck Landing Outlines
+  const drawDeckOutline = (cx, cy, glowCol) => {
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.fillStyle = bg;
-    ctx.strokeStyle = border;
-    ctx.lineWidth = 6;
+    ctx.strokeStyle = glowCol;
+    ctx.lineWidth = 5;
+    ctx.fillStyle = 'rgba(8, 16, 30, 0.42)';
     ctx.beginPath();
-    ctx.roundRect(-115, -66, 230, 132, 16);
+    ctx.roundRect(-124, -76, 248, 152, 18);
     ctx.fill();
     ctx.stroke();
-
-    ctx.fillStyle = border;
-    ctx.font = '800 22px "Plus Jakarta Sans", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(label, 0, 0);
     ctx.restore();
   };
-
-  drawDeckSlot(size / 2 - 225, size / 2 + 235, 'KESEMPATAN', '#FFF6DF', '#D98E1F');
-  drawDeckSlot(size / 2 + 225, size / 2 + 235, 'KARTU TAKDIR', '#FDECE9', '#D94436');
+  drawDeckOutline(size / 2 - 235, size / 2 + 275, '#F5B53B');
+  drawDeckOutline(size / 2 + 235, size / 2 + 275, '#F05A4B');
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Illustrated Luxury Card Deck Top Textures for the 3D KESEMPATAN & KARTU TAKDIR stacks!
+ */
+export function createCardDeckTexture(kind = 'kesempatan') {
+  const w = 384;
+  const h = 240;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+
+  const isTakdir = kind === 'takdir';
+  const g = ctx.createLinearGradient(0, 0, w, h);
+  if (isTakdir) {
+    g.addColorStop(0, '#E24B3B');
+    g.addColorStop(1, '#A62319');
+  } else {
+    g.addColorStop(0, '#F6BA3D');
+    g.addColorStop(1, '#C97B12');
+  }
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle decorative rays
+  ctx.save();
+  ctx.translate(w / 2, h / 2);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+  for (let i = 0; i < 12; i++) {
+    ctx.rotate(Math.PI / 6);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-14, -210);
+    ctx.lineTo(14, -210);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Ornate gold double frame
+  ctx.strokeStyle = '#FFF0BE';
+  ctx.lineWidth = 7;
+  ctx.strokeRect(12, 12, w - 24, h - 24);
+  ctx.strokeStyle = 'rgba(255, 240, 190, 0.55)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(22, 22, w - 44, h - 44);
+
+  // Center Medallion Icon
+  ctx.fillStyle = '#FFFDF5';
+  ctx.beginPath();
+  ctx.arc(w / 2, 92, 42, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = isTakdir ? '#8F1A12' : '#9E5C06';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  ctx.fillStyle = isTakdir ? '#C92A1E' : '#C97A0C';
+  ctx.font = '800 54px "Plus Jakarta Sans", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(isTakdir ? '!' : '?', w / 2, 95);
+
+  // Card Deck Label
+  ctx.fillStyle = '#FFFDF8';
+  ctx.font = '800 28px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(isTakdir ? 'KARTU TAKDIR' : 'KESEMPATAN', w / 2, 174);
+
+  ctx.fillStyle = 'rgba(255, 244, 206, 0.9)';
+  ctx.font = '700 15px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(isTakdir ? '運命 · PERINTAH ACAK' : '機会 · KARTU PERINTAH', w / 2, 204);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Rich Hinoki / Rosewood Textured Board Frame (instead of flat solid brown!)
+ */
+export function createWoodFrameTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+
+  ctx.fillStyle = '#5A3622';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Fine organic wood grain streaks
+  for (let i = 0; i < 140; i++) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(130, 82, 48, 0.22)' : 'rgba(42, 22, 12, 0.2)';
+    const y = Math.random() * 512;
+    const h = 2 + Math.random() * 8;
+    ctx.fillRect(0, y, 512, h);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  return tex;
+}
+
+/**
+ * Miniature Earth texture for the 3D Spinning Golden-Ocean Globe in the board center!
+ */
+export function createGlobeTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+
+  ctx.fillStyle = '#1E64A8';
+  ctx.fillRect(0, 0, 512, 256);
+
+  // Bright gold/emerald continents
+  ctx.fillStyle = '#E8BE5A';
+  [
+    [70, 55, 85, 65],
+    [130, 130, 48, 82],
+    [245, 45, 165, 78],
+    [250, 125, 68, 80],
+    [390, 155, 64, 48],
+  ].forEach(([rx, ry, rw, rh]) => {
+    ctx.beginPath();
+    ctx.roundRect(rx, ry, rw, rh, 22);
+    ctx.fill();
+  });
+
+  // Subtle gold latitude lines
+  ctx.strokeStyle = 'rgba(255, 240, 190, 0.32)';
+  ctx.lineWidth = 2;
+  [64, 128, 192].forEach((y) => {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+  });
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
@@ -744,6 +933,6 @@ export function createDiceMaterials() {
 
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.25, metalness: 0.04 });
+    return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.22, metalness: 0.06 });
   });
 }
