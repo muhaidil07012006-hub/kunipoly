@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>KuniPoly — Monopoli Dunia 3D Multiplayer</title>
+  <meta name="description" content="Game Monopoli Dunia 3D Multiplayer untuk 2-3 pemain dengan bidak hewan 3D dan nuansa Jepang modern." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Shippori+Mincho:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./styles.css" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.168.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+  <!-- 3D Viewport Canvas -->
+  <div id="canvas-container" aria-label="Papan Monopoli 3D"></div>
+
+  <!-- Floating 3D-aligned notifications (cash delta, announcements) -->
+  <div id="floating-fx" aria-live="polite"></div>
+
+  <!-- ==================== LOBBY SCREEN ==================== -->
+  <main id="lobby-screen" class="lobby-overlay" role="main">
+    <div class="lobby-backdrop-pattern" aria-hidden="true"></div>
+    <div class="lobby-shell">
+      <!-- Brand Header -->
+      <header class="lobby-brand">
+        <div class="hanko-seal" aria-hidden="true">
+          <span>国</span>
+        </div>
+        <div class="brand-copy">
+          <div class="brand-eyebrow">WORLD BOARD · 3D MULTIPLAYER</div>
+          <h1 class="brand-title">KuniPoly</h1>
+          <p class="brand-subtitle">Beli negara, bangun kota, dan adu strategi 2–3 pemain dengan bidak hewan 3D.</p>
+        </div>
+      </header>
+
+      <!-- Mode Switcher Tabs -->
+      <nav class="mode-tabs" role="tablist" aria-label="Mode permainan">
+        <button class="mode-tab active" role="tab" aria-selected="true" data-mode="online" id="tab-online">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a14.5 14.5 0 0 0 0 18M12 3a14.5 14.5 0 0 1 0 18"/>
+          </svg>
+          <span>Online Room</span>
+        </button>
+        <button class="mode-tab" role="tab" aria-selected="false" data-mode="solo" id="tab-solo">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <rect x="4" y="6" width="16" height="12" rx="3"/><path d="M9 11h.01M15 11h.01M9.5 15h5M12 6V3"/>
+          </svg>
+          <span>Lawan Bot AI</span>
+        </button>
+        <button class="mode-tab" role="tab" aria-selected="false" data-mode="local" id="tab-local">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+          <span>1 Perangkat</span>
+        </button>
+      </nav>
+
+      <!-- Lobby Main Grid -->
+      <div class="lobby-grid">
+        <!-- Left: Player Profile & Animal Selector -->
+        <section class="washi-card profile-panel" aria-labelledby="profile-heading">
+          <div class="card-section-header">
+            <h2 id="profile-heading">Profil &amp; Bidak 3D</h2>
+            <span class="jp-tag" aria-hidden="true">駒選択</span>
+          </div>
+
+          <div class="field-group">
+            <label for="player-name-input" class="field-label">Nama Pemain</label>
+            <input
+              type="text"
+              id="player-name-input"
+              class="text-input"
+              maxlength="16"
+              placeholder="Contoh: Kenji / Budi"
+              value="Pemain 1"
+              autocomplete="off"
+            />
+          </div>
+
+          <div class="field-group">
+            <span class="field-label">Pilih Hewan 3D</span>
+            <div class="animal-grid" id="animal-selector" role="radiogroup" aria-label="Pilih bidak hewan 3D">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <div class="field-group" id="color-selector-group">
+            <span class="field-label">Warna Medali Bidak</span>
+            <div class="color-row" id="color-selector" role="radiogroup" aria-label="Pilih warna pemain">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </section>
+
+        <!-- Right: Mode-specific Setup / Room -->
+        <section class="washi-card room-panel" aria-labelledby="room-heading">
+          <!-- ONLINE MODE -->
+          <div id="panel-online" class="mode-panel">
+            <div class="card-section-header">
+              <h2 id="room-heading">Room Multiplayer (2–3 Pemain)</h2>
+              <span class="jp-tag" aria-hidden="true">対戦部屋</span>
+            </div>
+
+            <!-- Before creating/joining -->
+            <div id="online-entry">
+              <p class="panel-desc">
+                Buat room untuk mendapatkan <strong>Kode Room &amp; Link Undangan</strong>, atau masukkan kode temanmu untuk langsung bergabung.
+              </p>
+
+              <button id="btn-create-room" class="btn btn-primary btn-lg btn-full">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14"/>
+                </svg>
+                <span>Buat Room Baru</span>
+              </button>
+
+              <div class="divider-label"><span>atau gabung room teman</span></div>
+
+              <div class="join-row">
+                <input
+                  type="text"
+                  id="room-code-input"
+                  class="text-input code-input"
+                  placeholder="KUNI-1234"
+                  maxlength="12"
+                  autocomplete="off"
+                />
+                <button id="btn-join-room" class="btn btn-secondary">
+                  <span>Gabung</span>
+                </button>
+              </div>
+              <p id="online-error" class="inline-error" role="alert" hidden></p>
+            </div>
+
+            <!-- Waiting Room (after Create or Join) -->
+            <div id="online-waiting" hidden>
+              <div class="room-code-banner">
+                <div>
+                  <span class="banner-label">KODE ROOM</span>
+                  <div class="banner-code" id="waiting-room-code">KUNI-0000</div>
+                </div>
+                <button id="btn-copy-invite" class="btn btn-accent btn-sm">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                  </svg>
+                  <span id="copy-invite-label">Salin Link</span>
+                </button>
+              </div>
+
+              <div class="waiting-status" id="waiting-status-text">
+                Menunggu pemain lain bergabung (maks. 3 pemain)...
+              </div>
+
+              <ul class="roster-list" id="waiting-roster">
+                <!-- Populated dynamically -->
+              </ul>
+
+              <div class="waiting-actions">
+                <button id="btn-add-bot-online" class="btn btn-ghost btn-sm" hidden>
+                  + Tambah Bot AI
+                </button>
+                <button id="btn-start-online" class="btn btn-primary btn-lg" disabled>
+                  Mulai Permainan
+                </button>
+                <button id="btn-leave-room" class="btn btn-ghost btn-sm">
+                  Keluar Room
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- SOLO VS BOT MODE -->
+          <div id="panel-solo" class="mode-panel" hidden>
+            <div class="card-section-header">
+              <h2>Main Solo vs Bot AI</h2>
+              <span class="jp-tag" aria-hidden="true">一人練習</span>
+            </div>
+            <p class="panel-desc">
+              Langsung bermain melawan Bot AI cerdas yang bisa membeli negara, membangun properti, dan mengatur strategi.
+            </p>
+            <div class="field-group">
+              <span class="field-label">Jumlah Lawan Bot</span>
+              <div class="segmented-control" id="bot-count-selector">
+                <button class="seg-btn" data-bots="1">1 Bot (2 Pemain)</button>
+                <button class="seg-btn active" data-bots="2">2 Bot (3 Pemain)</button>
+              </div>
+            </div>
+            <div class="rules-mini-box">
+              <div class="rule-pill"><span>Modal Awal</span><strong>$1,500</strong></div>
+              <div class="rule-pill"><span>Lewat START</span><strong>+$200</strong></div>
+              <div class="rule-pill"><span>Total Petak</span><strong>28 Petak</strong></div>
+            </div>
+            <button id="btn-start-solo" class="btn btn-primary btn-lg btn-full">
+              <span>Mulai Lawan Bot</span>
+            </button>
+          </div>
+
+          <!-- LOCAL PASS & PLAY MODE -->
+          <div id="panel-local" class="mode-panel" hidden>
+            <div class="card-section-header">
+              <h2>Pass &amp; Play (1 Perangkat)</h2>
+              <span class="jp-tag" aria-hidden="true">対面対戦</span>
+            </div>
+            <p class="panel-desc">
+              Main bergantian di layar yang sama untuk 2 atau 3 pemain.
+            </p>
+            <div class="field-group">
+              <span class="field-label">Jumlah Pemain</span>
+              <div class="segmented-control" id="local-count-selector">
+                <button class="seg-btn active" data-count="2">2 Pemain</button>
+                <button class="seg-btn" data-count="3">3 Pemain</button>
+              </div>
+            </div>
+            <div id="local-extra-players" class="local-extra-list">
+              <!-- Populated dynamically -->
+            </div>
+            <button id="btn-start-local" class="btn btn-primary btn-lg btn-full">
+              <span>Mulai Pass &amp; Play</span>
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== IN-GAME HUD ==================== -->
+  <div id="game-hud" class="hud-root" hidden>
+    <!-- Top Bar -->
+    <header class="hud-topbar">
+      <div class="topbar-left">
+        <div class="mini-hanko" aria-hidden="true">国</div>
+        <span class="topbar-title">KuniPoly</span>
+        <div id="hud-room-chip" class="room-chip" hidden>
+          <span id="hud-room-code">KUNI-0000</span>
+          <button id="btn-hud-copy" class="chip-action" title="Salin link undangan" aria-label="Salin link undangan">
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+          </button>
+        </div>
+        <div class="pot-chip" title="Tabungan Parkir Bebas dari denda pajak">
+          <span class="pot-label">Parkir Bebas</span>
+          <strong id="hud-pot-amount" class="num">$0</strong>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btn-cam-mode" class="icon-btn" title="Ganti sudut kamera" aria-label="Ganti sudut kamera">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>
+          </svg>
+          <span class="btn-label-desktop" id="cam-mode-label">Isometrik</span>
+        </button>
+        <button id="btn-toggle-sound" class="icon-btn" title="Suara" aria-label="Matikan atau nyalakan suara" aria-pressed="true">
+          <svg id="icon-sound-on" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+          <svg id="icon-sound-off" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" hidden>
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>
+          </svg>
+        </button>
+        <button id="btn-rules" class="icon-btn" title="Panduan Singkat" aria-label="Panduan permainan">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+        </button>
+        <button id="btn-exit-game" class="icon-btn danger-hover" title="Kembali ke Lobby" aria-label="Kembali ke Lobby">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Left Rail: Player Cards -->
+    <aside class="hud-players" id="hud-players-list" aria-label="Daftar pemain">
+      <!-- Populated dynamically -->
+    </aside>
+
+    <!-- Right Rail: Activity Log & Mini Chat -->
+    <aside class="hud-log-panel" id="hud-log-panel" aria-label="Log permainan dan obrolan">
+      <div class="log-header">
+        <span class="log-title">Catatan &amp; Chat</span>
+        <button id="btn-toggle-log" class="chip-action mobile-only" aria-label="Tutup atau buka log">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </button>
+      </div>
+      <div class="log-feed" id="game-log-feed" role="log" aria-live="polite">
+        <!-- Populated dynamically -->
+      </div>
+      <form id="chat-form" class="chat-form">
+        <input type="text" id="chat-input" class="chat-input" placeholder="Tulis pesan..." maxlength="80" autocomplete="off" />
+        <button type="submit" class="chat-send" aria-label="Kirim pesan">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+          </svg>
+        </button>
+      </form>
+    </aside>
+
+    <!-- Tile Inspector Popover (clicking any 3D tile) -->
+    <div id="tile-inspector" class="tile-inspector" hidden>
+      <button id="btn-close-inspector" class="inspector-close" aria-label="Tutup info petak">&times;</button>
+      <div id="inspector-content"></div>
+    </div>
+
+    <!-- Bottom Action Dock -->
+    <footer class="hud-action-dock">
+      <div class="turn-status-pill" id="turn-status-pill">
+        <span class="turn-dot" id="turn-dot"></span>
+        <span id="turn-status-text">Menyiapkan papan...</span>
+      </div>
+
+      <div class="dice-readout" id="dice-readout" hidden>
+        <span class="die-badge" id="die-val-1">1</span>
+        <span class="die-plus">+</span>
+        <span class="die-badge" id="die-val-2">1</span>
+      </div>
+
+      <div class="dock-buttons" id="dock-buttons">
+        <button id="btn-roll-dice" class="btn btn-primary btn-roll" disabled>
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>
+          </svg>
+          <span id="roll-btn-label">Lempar Dadu</span>
+        </button>
+
+        <button id="btn-jail-bail" class="btn btn-accent" hidden>
+          <span>Bayar Tebusan ($50)</span>
+        </button>
+
+        <button id="btn-jail-card" class="btn btn-secondary" hidden>
+          <span>Pakai Kartu Bebas</span>
+        </button>
+
+        <button id="btn-manage-props" class="btn btn-secondary">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>
+          </svg>
+          <span>Properti</span>
+        </button>
+
+        <button id="btn-end-turn" class="btn btn-end" hidden>
+          <span>Akhiri Giliran</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Buy Country / Property Modal -->
+  <div id="modal-buy" class="modal-scrim" role="dialog" aria-modal="true" aria-labelledby="buy-modal-title" hidden>
+    <div class="modal-card buy-card">
+      <div class="deed-banner" id="buy-deed-banner">
+        <span class="deed-group-label" id="buy-deed-group">ASIA TIMUR</span>
+        <span class="deed-flag" id="buy-deed-code">JP</span>
+      </div>
+      <div class="deed-body">
+        <h3 id="buy-modal-title" class="deed-title">Jepang</h3>
+        <div class="deed-price-row">
+          <span>Harga Beli</span>
+          <strong id="buy-price" class="num">$320</strong>
+        </div>
+        <div class="deed-rent-table" id="buy-rent-table">
+          <!-- Populated dynamically -->
+        </div>
+        <div class="deed-balance-note">
+          Saldo kamu: <strong id="buy-player-cash" class="num">$1,500</strong>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-skip-buy" class="btn btn-ghost">Lewati</button>
+        <button id="btn-confirm-buy" class="btn btn-primary">Beli Negara</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chance / Command Card 3D Flip Modal -->
+  <div id="modal-card" class="modal-scrim" role="dialog" aria-modal="true" aria-labelledby="chance-card-title" hidden>
+    <div class="flip-scene">
+      <div class="flip-card" id="chance-flip-card">
+        <div class="flip-face flip-back">
+          <div class="card-back-ornament">
+            <div class="hanko-seal large">命</div>
+            <div class="card-back-label" id="card-back-type">KARTU KESEMPATAN</div>
+          </div>
+        </div>
+        <div class="flip-face flip-front">
+          <div class="chance-eyebrow" id="chance-card-type">KARTU PERINTAH</div>
+          <div class="chance-icon-circle" id="chance-card-badge">★</div>
+          <h3 id="chance-card-title" class="chance-title">Dividen Bank</h3>
+          <p id="chance-card-desc" class="chance-desc">Terima bonus sebesar $150 dari bank pusat.</p>
+          <button id="btn-close-card" class="btn btn-primary btn-full">Jalankan Perintah</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Property Management Modal -->
+  <div id="modal-props" class="modal-scrim" role="dialog" aria-modal="true" aria-labelledby="props-modal-title" hidden>
+    <div class="modal-card wide-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="props-modal-title">Kelola Negara &amp; Properti</h3>
+          <p class="modal-sub">Bangun rumah (maks. 3) lalu tingkatkan ke Hotel untuk melipatgandakan sewa.</p>
+        </div>
+        <button id="btn-close-props" class="icon-btn" aria-label="Tutup jendela properti">&times;</button>
+      </div>
+      <div id="props-list-container" class="props-grid">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Rules Modal -->
+  <div id="modal-rules" class="modal-scrim" role="dialog" aria-modal="true" aria-labelledby="rules-modal-title" hidden>
+    <div class="modal-card wide-card">
+      <div class="modal-header">
+        <h3 id="rules-modal-title">Panduan Singkat KuniPoly</h3>
+        <button id="btn-close-rules" class="icon-btn" aria-label="Tutup panduan">&times;</button>
+      </div>
+      <div class="rules-content">
+        <ul>
+          <li><strong>Beli Negara:</strong> Saat mendarat di negara atau bandara yang belum dimiliki, kamu bisa membelinya.</li>
+          <li><strong>Upgrade Rumah &amp; Hotel:</strong> Buka tombol <em>Properti</em> saat giliranmu untuk membangun 1–3 Rumah lalu Hotel. Menguasai 1 grup warna lengkap otomatis menggandakan sewa dasar!</li>
+          <li><strong>Angka Kembar:</strong> Lemparan 2 dadu kembar memberimu giliran lempar lagi (3x kembar berturut-turut langsung masuk Penjara).</li>
+          <li><strong>Kartu Perintah:</strong> Petak <em>Kesempatan</em> &amp; <em>Takdir</em> membuka kartu perintah acak (bonus uang, pindah posisi, denda, atau Kartu Bebas Penjara).</li>
+          <li><strong>Parkir Bebas:</strong> Semua uang Pajak masuk ke tabungan Parkir Bebas. Pemain yang mendarat di sana memborong seluruh tabungannya!</li>
+          <li><strong>Kontrol 3D:</strong> Seret papan untuk memutar sudut pandang, scroll/pinch untuk zoom, dan klik petak mana saja untuk melihat detail sewanya.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory Modal -->
+  <div id="modal-victory" class="modal-scrim" role="dialog" aria-modal="true" aria-labelledby="victory-title" hidden>
+    <div class="modal-card victory-card">
+      <div class="hanko-seal large victory-seal" aria-hidden="true">勝</div>
+      <div class="victory-eyebrow">PEMENANG KUNIPOLY</div>
+      <h2 id="victory-title" class="victory-name">Pemain 1</h2>
+      <p id="victory-summary" class="victory-desc">Berhasil menguasai dunia dan membuat seluruh lawan bangkrut.</p>
+      <div id="victory-standings" class="victory-standings"></div>
+      <div class="modal-actions">
+        <button id="btn-victory-lobby" class="btn btn-primary btn-full">Kembali ke Lobby</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
